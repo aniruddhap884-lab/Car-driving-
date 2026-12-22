@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">City Drive</string>
+    <string name="game_subtitle">INDIAN 3D DRIVING SIMULATOR</string>
+    <string name="phase_badge">PHASE 1 PROTOTYPE</string>
+    <string name="btn_drive">DRIVE</string>
+    <string name="btn_resume">RESUME</string>
+    <string name="btn_reset_car">RESET CAR</string>
+    <string name="btn_reset_cd">Reset vehicle position</string>
+    <string name="btn_pause_cd">Pause game</string>
+    <string name="btn_camera_cd">Switch camera mode</string>
+    <string name="btn_distance_cd">Cycle chase camera distance</string>
+    <string name="cam_chase">CHASE</string>
+    <string name="cam_top">TOP</string>
+    <string name="dist_near">NEAR</string>
+    <string name="dist_mid">MID</string>
+    <string name="dist_far">FAR</string>
+    <string name="steer_left_cd">Steer left</string>
+    <string name="steer_right_cd">Steer right</string>
+    <string name="pedal_gas">GAS</string>
+    <string name="pedal_brake">BRAKE</string>
+    <string name="pedal_reverse">REV</string>
+    <string name="unit_kmh">KM/H</string>
+    <string name="hud_gear">GEAR</string>
+    <string name="hud_best">BEST</string>
+    <string name="pause_title">PAUSED</string>
+    <string name="pause_camera_mode">CAMERA MODE</string>
+    <string name="pause_camera_distance">CHASE DISTANCE</string>
+    <string name="pause_graphics_quality">GRAPHICS</string>
+    <string name="pause_controls_hint">Touch &amp; hold pedals or use WASD / Arrow keys, C for camera, R to reset.</string>
+    <string name="pause_prototype_note">Phase 1 active: 3D car, test road loop, arcade physics, chase &amp; top-down cameras, landscape touch controls.</string>
+</resources>
