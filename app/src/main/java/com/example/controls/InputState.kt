@@ -9,7 +9,10 @@ data class InputState(
     val steerRight: Boolean = false,
     val throttle: Boolean = false,
     val brake: Boolean = false,
-    val reverse: Boolean = false
+    val reverse: Boolean = false,
+    val moveX: Float = 0f,
+    val moveY: Float = 0f,
+    val runActive: Boolean = false
 ) {
     /** Returns -1f for full left, +1f for full right, 0f for neutral. */
     val steerAxis: Float

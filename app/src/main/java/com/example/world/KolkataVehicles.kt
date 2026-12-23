@@ -125,7 +125,40 @@ object KolkataVehicles {
             KolkataMapLayout.VehicleKind.TAXI -> emitAmbassadorTaxi(detail, farLod, shadows, v)
             KolkataMapLayout.VehicleKind.BUS -> emitKolkataBus(detail, farLod, shadows, v)
             KolkataMapLayout.VehicleKind.TRAM -> emitKolkataTram(detail, farLod, shadows, v)
+            KolkataMapLayout.VehicleKind.AUTO_RICKSHAW -> emitAutoRickshaw(detail, farLod, shadows, v)
         }
+    }
+
+    private fun emitAutoRickshaw(
+        detail: MeshBuilder,
+        farLod: MeshBuilder,
+        shadows: MeshBuilder,
+        v: KolkataMapLayout.ParkedVehicle
+    ) {
+        val e = LocalEmitter(detail, v.x, v.z, v.yawRad)
+        val autoGreen = 0xFF2E8555.toInt()
+        val autoYellow = CinematicArtPalette.PASTEL_YELLOW
+        val canopyDark = 0xFF1F4D37.toInt()
+        val glassCol = CinematicArtPalette.WINDOW_SOFT_SLATE
+
+        e.softBox(0f, 0.48f, 0.12f, 1.24f, 0.56f, 2.24f, autoGreen, bevel = 0.22f, bottomAo = 0.78f, topAo = 0.96f)
+        e.softBox(0f, 0.64f, -0.78f, 0.88f, 0.66f, 0.72f, autoYellow, bevel = 0.20f)
+        e.box(0f, 0.62f, -1.16f, 0.24f, 0.20f, 0.08f, 0xFFFFF5D4.toInt())
+        e.box(0f, 1.12f, -0.92f, 0.82f, 0.44f, 0.08f, glassCol)
+        e.softBox(0f, 1.56f, 0.18f, 1.22f, 0.34f, 2.04f, autoYellow, bevel = 0.24f)
+        e.softBox(0f, 1.66f, 0.20f, 1.12f, 0.18f, 1.88f, canopyDark, bevel = 0.20f)
+        e.box(-0.54f, 1.10f, -0.72f, 0.08f, 0.90f, 0.08f, 0xFF28303B.toInt())
+        e.box(0.54f, 1.10f, -0.72f, 0.08f, 0.90f, 0.08f, 0xFF28303B.toInt())
+        e.box(-0.54f, 1.10f, 0.98f, 0.08f, 0.90f, 0.08f, 0xFF28303B.toInt())
+        e.box(0.54f, 1.10f, 0.98f, 0.08f, 0.90f, 0.08f, 0xFF28303B.toInt())
+        e.wheelPair(0.74f, 0.60f, 0.22f, 0.16f)
+        e.softBox(0f, 0.22f, -0.96f, 0.16f, 0.42f, 0.42f, 0xFF222833.toInt(), bevel = 0.06f)
+
+        val f = LocalEmitter(farLod, v.x, v.z, v.yawRad)
+        f.box(0f, 0.56f, 0f, 1.22f, 0.68f, 2.38f, autoGreen)
+        f.box(0f, 1.38f, 0.12f, 1.16f, 0.72f, 1.96f, autoYellow)
+
+        addRotatedShadow(shadows, v.x, v.z, v.yawRad, 0.95f, 1.65f)
     }
 
     private fun emitAmbassadorTaxi(

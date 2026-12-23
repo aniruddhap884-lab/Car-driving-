@@ -1,5 +1,8 @@
 package com.example.camera
 
+import com.example.character.PlayerCharacterState
+import com.example.physics.KolkataMapLayout
+import com.example.physics.MapLayout
 import com.example.physics.Vec3
 import com.example.vehicle.VehicleState
 import kotlin.math.PI
@@ -10,13 +13,21 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Manages smooth third-person chase, top-down navigation, and live title showcase
- * cameras with zero per-frame allocations.
+ * Manages smooth third-person chase, top-down navigation, third-person over-the-shoulder
+ * human exploration camera (with building pull-in), and live title showcase cameras
+ * with zero per-frame allocations.
  */
 class CameraController {
     val position = Vec3(58f, 4.5f, 44f)
     val lookTarget = Vec3(55f, 1.0f, 34f)
     val up = Vec3(0f, 1f, 0f)
+
+    var footYaw: Float = 0f
+        private set
+    var footPitch: Float = 0.16f
+        private set
+    var currentFootDistance: Float = 3.10f
+        private set
 
     private var smoothedYaw: Float = 0f
     private var showcaseAngle: Float = 0.65f
@@ -24,6 +35,7 @@ class CameraController {
 
     fun snapToVehicle(vehicle: VehicleState, mode: CameraMode, chaseDistance: ChaseDistance) {
         smoothedYaw = vehicle.yaw
+        footYaw = vehicle.yaw
         val t = computeTargets(vehicle, mode, chaseDistance, isTitle = false)
         position.set(t[0], t[1], t[2])
         lookTarget.set(t[3], t[4], t[5])
@@ -32,6 +44,130 @@ class CameraController {
         } else {
             up.set(0f, 1f, 0f)
         }
+        initialized = true
+    }
+
+    fun snapToCharacter(character: PlayerCharacterState) {
+        footYaw = character.yaw
+        footPitch = 0.16f
+        currentFootDistance = 3.10f
+        val fwdX = -sin(footYaw)
+        val fwdZ = -cos(footYaw)
+        val rightX = cos(footYaw)
+        val rightZ = -sin(footYaw)
+        val pivotX = character.position.x + rightX * 0.48f
+        val pivotY = character.position.y + 1.46f
+        val pivotZ = character.position.z + rightZ * 0.48f
+
+        val cosP = cos(footPitch)
+        val sinP = sin(footPitch)
+        position.set(
+            pivotX - fwdX * cosP * currentFootDistance,
+            pivotY + sinP * currentFootDistance,
+            pivotZ - fwdZ * cosP * currentFootDistance
+        )
+        lookTarget.set(
+            pivotX + fwdX * 3.5f,
+            pivotY - sinP * 0.4f,
+            pivotZ + fwdZ * 3.5f
+        )
+        up.set(0f, 1f, 0f)
+        initialized = true
+    }
+
+    fun alignFootYaw(yawRad: Float) {
+        footYaw = yawRad
+        footPitch = 0.16f
+    }
+
+    fun applyLookInput(dxUnit: Float, dyUnit: Float, sensitivity: Float) {
+        val gain = sensitivity.coerceIn(0.4f, 2.2f)
+        footYaw = wrapAngle(footYaw - dxUnit * gain)
+        footPitch = (footPitch + dyUnit * gain).coerceIn(-0.32f, 0.72f)
+    }
+
+    fun updateOnFoot(
+        character: PlayerCharacterState,
+        mapLayout: MapLayout,
+        isInterior: Boolean,
+        interiorHalfW: Float,
+        interiorHalfD: Float,
+        dt: Float
+    ) {
+        val safeDt = dt.coerceAtLeast(0f)
+        val targetDist = if (character.isRunning) 4.05f else 3.10f
+        val distK = 1f - exp(-5.5f * safeDt)
+        currentFootDistance += (targetDist - currentFootDistance) * distK
+
+        val fwdX = -sin(footYaw)
+        val fwdZ = -cos(footYaw)
+        val rightX = cos(footYaw)
+        val rightZ = -sin(footYaw)
+
+        // Over-the-right-shoulder pivot near character's upper chest/head
+        val shoulderOff = if (isInterior) 0.36f else 0.48f
+        val maxDist = if (isInterior) min(currentFootDistance, 2.45f) else currentFootDistance
+        val pivotX = character.position.x + rightX * shoulderOff
+        val pivotY = character.position.y + 1.46f
+        val pivotZ = character.position.z + rightZ * shoulderOff
+
+        val cosP = cos(footPitch)
+        val sinP = sin(footPitch)
+        val rawCamX = pivotX - fwdX * cosP * maxDist
+        val rawCamY = (pivotY + sinP * maxDist).coerceAtLeast(character.position.y + 0.38f)
+        val rawCamZ = pivotZ - fwdZ * cosP * maxDist
+
+        // Collision pull-in sweep so the camera never clips inside buildings or room walls
+        var resolvedX = rawCamX
+        var resolvedY = rawCamY
+        var resolvedZ = rawCamZ
+
+        if (isInterior) {
+            val wallPad = 0.25f
+            val limitW = (interiorHalfW - wallPad).coerceAtLeast(0.6f)
+            val limitD = (interiorHalfD - wallPad).coerceAtLeast(0.6f)
+            var tPull = 1f
+            val rx = rawCamX - pivotX
+            val rz = rawCamZ - pivotZ
+            if (rawCamX > limitW && rx > 0.001f) tPull = min(tPull, (limitW - pivotX) / rx)
+            if (rawCamX < -limitW && rx < -0.001f) tPull = min(tPull, (-limitW - pivotX) / rx)
+            if (rawCamZ > limitD && rz > 0.001f) tPull = min(tPull, (limitD - pivotZ) / rz)
+            if (rawCamZ < -limitD && rz < -0.001f) tPull = min(tPull, (-limitD - pivotZ) / rz)
+            tPull = tPull.coerceIn(0.28f, 1f)
+            resolvedX = pivotX + rx * tPull
+            resolvedY = pivotY + (rawCamY - pivotY) * tPull
+            resolvedZ = pivotZ + rz * tPull
+        } else if (mapLayout is KolkataMapLayout) {
+            val steps = 8
+            for (s in 1..steps) {
+                val frac = s / steps.toFloat()
+                val sx = pivotX + (rawCamX - pivotX) * frac
+                val sz = pivotZ + (rawCamZ - pivotZ) * frac
+                if (!mapLayout.isPointClearOfObstacles(sx, sz, 0.32f)) {
+                    val safeFrac = ((s - 1) / steps.toFloat()).coerceAtLeast(0.25f)
+                    resolvedX = pivotX + (rawCamX - pivotX) * safeFrac
+                    resolvedY = pivotY + (rawCamY - pivotY) * safeFrac
+                    resolvedZ = pivotZ + (rawCamZ - pivotZ) * safeFrac
+                    break
+                }
+            }
+        }
+
+        val posK = if (!initialized) 1f else 1f - exp(-14f * safeDt)
+        val lookK = if (!initialized) 1f else 1f - exp(-18f * safeDt)
+
+        position.x += (resolvedX - position.x) * posK
+        position.y += (resolvedY - position.y) * posK
+        position.z += (resolvedZ - position.z) * posK
+
+        val txLook = pivotX + fwdX * 3.8f
+        val tyLook = pivotY - sinP * 0.45f
+        val tzLook = pivotZ + fwdZ * 3.8f
+        lookTarget.x += (txLook - lookTarget.x) * lookK
+        lookTarget.y += (tyLook - lookTarget.y) * lookK
+        lookTarget.z += (tzLook - lookTarget.z) * lookK
+
+        up.set(0f, 1f, 0f)
         initialized = true
     }
 

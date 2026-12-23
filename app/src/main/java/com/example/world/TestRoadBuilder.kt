@@ -28,7 +28,8 @@ object TestRoadBuilder {
         val skylineAndHills: GlMesh,
         val skyDome: GlMesh,
         val waterMesh: GlMesh? = null,
-        val signageMesh: GlMesh? = null
+        val signageMesh: GlMesh? = null,
+        val chunkStreamer: CityChunkStreamer? = null
     ) {
         fun upload() {
             grassMesh.uploadToGpu()
@@ -56,6 +57,7 @@ object TestRoadBuilder {
             skyDome.release()
             waterMesh?.release()
             signageMesh?.release()
+            chunkStreamer?.release()
         }
     }
 

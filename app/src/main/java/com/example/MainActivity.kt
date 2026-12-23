@@ -21,10 +21,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.game.ActiveLifeModal
 import com.example.game.GamePhase
 import com.example.ui.DrivingHud
 import com.example.ui.DrivingViewModel
+import com.example.ui.InventoryOverlay
 import com.example.ui.PauseOverlay
+import com.example.ui.ShopOverlay
 import com.example.ui.TitleOverlay
 import com.example.ui.theme.CityDriveTheme
 import com.example.world.DrivingSurfaceView
@@ -43,9 +46,13 @@ class MainActivity : ComponentActivity() {
                 val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                // Handle Android Back button gracefully inside gameplay
+                // Handle Android Back button gracefully: close active modal first, else pause/resume
                 BackHandler(enabled = telemetry.gamePhase != GamePhase.TITLE) {
-                    viewModel.togglePause()
+                    if (telemetry.activeModal != null) {
+                        viewModel.closeLifeModal()
+                    } else {
+                        viewModel.togglePause()
+                    }
                 }
 
                 val surfaceViewRef = androidx.compose.runtime.remember {
@@ -76,6 +83,7 @@ class MainActivity : ComponentActivity() {
                             when (event) {
                                 Lifecycle.Event.ON_PAUSE -> {
                                     viewModel.controls.clearAll()
+                                    viewModel.onActivityPause()
                                     if (viewModel.engine.gamePhase == GamePhase.PLAYING) {
                                         viewModel.setPaused(true)
                                     }
@@ -110,8 +118,53 @@ class MainActivity : ComponentActivity() {
                                 onPauseClick = { viewModel.setPaused(true) },
                                 onSwitchCamera = { viewModel.switchCameraMode() },
                                 onCycleDistance = { viewModel.cycleChaseDistance() },
-                                onResetVehicle = { viewModel.resetNearest() }
+                                onResetVehicle = { viewModel.resetNearest() },
+                                onExitVehicle = { viewModel.exitVehicle() },
+                                onOpenInventory = { viewModel.openInventory() },
+                                onLeaveInterior = { viewModel.leaveInterior() },
+                                onContextInteract = { viewModel.contextInteract() }
                             )
+                            when (val modal = telemetry.activeModal) {
+                                is ActiveLifeModal.Shop -> {
+                                    ShopOverlay(
+                                        placeId = modal.placeId,
+                                        moneyInr = telemetry.moneyInr,
+                                        inventory = telemetry.inventory,
+                                        ownedOutfitIds = telemetry.ownedOutfitIds,
+                                        equippedOutfitId = telemetry.equippedOutfitId,
+                                        onBuyItem = { viewModel.buyItem(it) },
+                                        onEquipOutfit = { viewModel.equipOutfit(it) },
+                                        onClose = { viewModel.closeLifeModal() }
+                                    )
+                                }
+                                ActiveLifeModal.Inventory -> {
+                                    InventoryOverlay(
+                                        startOnOutfitsTab = false,
+                                        moneyInr = telemetry.moneyInr,
+                                        energy = telemetry.energy,
+                                        inventory = telemetry.inventory,
+                                        ownedOutfitIds = telemetry.ownedOutfitIds,
+                                        equippedOutfitId = telemetry.equippedOutfitId,
+                                        onUseItem = { viewModel.useItem(it) },
+                                        onEquipOutfit = { viewModel.equipOutfit(it) },
+                                        onClose = { viewModel.closeLifeModal() }
+                                    )
+                                }
+                                ActiveLifeModal.Wardrobe -> {
+                                    InventoryOverlay(
+                                        startOnOutfitsTab = true,
+                                        moneyInr = telemetry.moneyInr,
+                                        energy = telemetry.energy,
+                                        inventory = telemetry.inventory,
+                                        ownedOutfitIds = telemetry.ownedOutfitIds,
+                                        equippedOutfitId = telemetry.equippedOutfitId,
+                                        onUseItem = { viewModel.useItem(it) },
+                                        onEquipOutfit = { viewModel.equipOutfit(it) },
+                                        onClose = { viewModel.closeLifeModal() }
+                                    )
+                                }
+                                null -> Unit
+                            }
                         }
                         GamePhase.PAUSED -> {
                             DrivingHud(
@@ -120,19 +173,29 @@ class MainActivity : ComponentActivity() {
                                 onPauseClick = { viewModel.setPaused(false) },
                                 onSwitchCamera = { viewModel.switchCameraMode() },
                                 onCycleDistance = { viewModel.cycleChaseDistance() },
-                                onResetVehicle = { viewModel.resetNearest() }
+                                onResetVehicle = { viewModel.resetNearest() },
+                                onExitVehicle = { viewModel.exitVehicle() },
+                                onOpenInventory = { viewModel.openInventory() },
+                                onLeaveInterior = { viewModel.leaveInterior() },
+                                onContextInteract = { viewModel.contextInteract() }
                             )
                             PauseOverlay(
                                 cameraMode = telemetry.cameraMode,
                                 chaseDistance = telemetry.chaseDistance,
                                 graphicsQuality = telemetry.graphicsQuality,
                                 activeMap = telemetry.activeMap,
+                                trafficDensity = telemetry.trafficDensity,
+                                audioSettings = telemetry.audioSettings,
+                                cameraSensitivity = telemetry.cameraSensitivity,
                                 onResume = { viewModel.setPaused(false) },
                                 onResetToStart = { viewModel.resetToStart() },
                                 onSelectCameraMode = { viewModel.setCameraMode(it) },
                                 onSelectChaseDistance = { viewModel.setChaseDistance(it) },
                                 onSelectGraphicsQuality = { viewModel.setGraphicsQuality(it) },
-                                onSelectMap = { viewModel.selectMap(it) }
+                                onSelectMap = { viewModel.selectMap(it) },
+                                onSelectTrafficDensity = { viewModel.setTrafficDensity(it) },
+                                onUpdateAudioSettings = { viewModel.setAudioSettings(it) },
+                                onUpdateCameraSensitivity = { viewModel.setCameraSensitivity(it) }
                             )
                         }
                     }
@@ -168,6 +231,18 @@ class MainActivity : ComponentActivity() {
                         return true
                     }
                 }
+                KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_F -> {
+                    viewModel.controls.triggerInteract()
+                    return true
+                }
+                KeyEvent.KEYCODE_SPACE -> {
+                    if (viewModel.engine.controlMode != com.example.character.PlayerControlMode.IN_VEHICLE) {
+                        viewModel.controls.triggerJump()
+                    } else {
+                        viewModel.controls.setKeyBrake(true)
+                    }
+                    return true
+                }
             }
         }
         return when (keyCode) {
@@ -182,6 +257,9 @@ class MainActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 viewModel.controls.setKeyReverse(true); true
+            }
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
+                viewModel.controls.setKeyRun(true); true
             }
             KeyEvent.KEYCODE_SPACE -> {
                 viewModel.controls.setKeyBrake(true); true
@@ -203,6 +281,9 @@ class MainActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 viewModel.controls.setKeyReverse(false); true
+            }
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
+                viewModel.controls.setKeyRun(false); true
             }
             KeyEvent.KEYCODE_SPACE -> {
                 viewModel.controls.setKeyBrake(false); true

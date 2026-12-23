@@ -45,6 +45,10 @@ class LitShaderProgram {
         private set
     var uAlpha: Int = 0
         private set
+    var uWindTime: Int = 0
+        private set
+    var uWindStrength: Int = 0
+        private set
 
     var aPosition: Int = 0
         private set
@@ -83,6 +87,8 @@ class LitShaderProgram {
         uFresnelStrength = GLES20.glGetUniformLocation(programId, "uFresnelStrength")
         uTexture = GLES20.glGetUniformLocation(programId, "uTexture")
         uAlpha = GLES20.glGetUniformLocation(programId, "uAlpha")
+        uWindTime = GLES20.glGetUniformLocation(programId, "uWindTime")
+        uWindStrength = GLES20.glGetUniformLocation(programId, "uWindStrength")
 
         aPosition = GLES20.glGetAttribLocation(programId, "aPosition")
         aNormal = GLES20.glGetAttribLocation(programId, "aNormal")
@@ -120,6 +126,8 @@ class LitShaderProgram {
         const val VERTEX_SHADER = """
             uniform mat4 uMvpMatrix;
             uniform mat4 uModelMatrix;
+            uniform float uWindTime;
+            uniform float uWindStrength;
             attribute vec3 aPosition;
             attribute vec3 aNormal;
             attribute vec3 aColor;
@@ -132,9 +140,16 @@ class LitShaderProgram {
             varying float vAo;
             varying float vDist;
             void main() {
-                vec4 worldPos = uModelMatrix * vec4(aPosition, 1.0);
+                vec3 pos = aPosition;
+                if (uWindStrength > 0.001 && pos.y > 2.6 && aColor.g > aColor.b * 1.45 && aColor.g > aColor.r * 1.05) {
+                    float sway = clamp((pos.y - 2.6) * 0.032, 0.0, 0.16) * uWindStrength;
+                    float phase = uWindTime * 1.55 + pos.x * 0.19 + pos.z * 0.17;
+                    pos.x += sin(phase) * sway;
+                    pos.z += cos(phase * 0.85) * sway * 0.72;
+                }
+                vec4 worldPos = uModelMatrix * vec4(pos, 1.0);
                 vWorldPos = worldPos.xyz;
-                gl_Position = uMvpMatrix * vec4(aPosition, 1.0);
+                gl_Position = uMvpMatrix * vec4(pos, 1.0);
                 vNormal = normalize((uModelMatrix * vec4(aNormal, 0.0)).xyz);
                 vColor = aColor;
                 vUv = aUv;

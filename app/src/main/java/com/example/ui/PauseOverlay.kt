@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -25,6 +29,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.camera.CameraMode
 import com.example.camera.ChaseDistance
+import com.example.traffic.AudioSettings
+import com.example.traffic.TrafficDensity
 import com.example.world.GameMapId
 import com.example.world.GraphicsQuality
 import com.example.ui.theme.AsphaltNight
@@ -47,6 +55,7 @@ import com.example.ui.theme.HudMuted
 import com.example.ui.theme.HudWhite
 import com.example.ui.theme.SaffronPrimary
 import com.example.ui.theme.SignalCyan
+import com.example.ui.theme.SignalMint
 
 @Composable
 fun PauseOverlay(
@@ -54,12 +63,18 @@ fun PauseOverlay(
     chaseDistance: ChaseDistance,
     graphicsQuality: GraphicsQuality,
     activeMap: GameMapId,
+    trafficDensity: TrafficDensity,
+    audioSettings: AudioSettings,
+    cameraSensitivity: Float,
     onResume: () -> Unit,
     onResetToStart: () -> Unit,
     onSelectCameraMode: (CameraMode) -> Unit,
     onSelectChaseDistance: (ChaseDistance) -> Unit,
     onSelectGraphicsQuality: (GraphicsQuality) -> Unit,
     onSelectMap: (GameMapId) -> Unit,
+    onSelectTrafficDensity: (TrafficDensity) -> Unit,
+    onUpdateAudioSettings: (AudioSettings) -> Unit,
+    onUpdateCameraSensitivity: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -71,13 +86,14 @@ fun PauseOverlay(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 500.dp)
+                .widthIn(max = 540.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .background(CockpitSlate.copy(alpha = 0.96f))
                 .border(1.2.dp, CockpitBorder, RoundedCornerShape(22.dp))
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -201,11 +217,165 @@ fun PauseOverlay(
                         PauseOptionChip(
                             label = preset.label,
                             selected = preset == graphicsQuality,
-                            accent = com.example.ui.theme.SignalMint,
+                            accent = SignalMint,
                             testTag = "pause_gfx_${preset.name.lowercase()}",
                             onClick = { onSelectGraphicsQuality(preset) }
                         )
                     }
+                }
+            }
+
+            // AI Traffic Density Selector (independent of Graphics Quality)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.pause_traffic_density),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HudMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TrafficDensity.entries.forEach { preset ->
+                        PauseOptionChip(
+                            label = preset.label,
+                            selected = preset == trafficDensity,
+                            accent = SaffronPrimary,
+                            testTag = "pause_traffic_${preset.name.lowercase()}",
+                            onClick = { onSelectTrafficDensity(preset) }
+                        )
+                    }
+                }
+            }
+
+            // Living City Audio & Volume Controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.pause_audio_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HudMuted
+                )
+                Row(
+                    modifier = Modifier
+                        .testTag("pause_audio_mute")
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (audioSettings.muted) Color(0x28EF4444) else SignalCyan.copy(alpha = 0.22f)
+                        )
+                        .border(
+                            width = 1.2.dp,
+                            color = if (audioSettings.muted) Color(0xFFEF4444) else SignalCyan,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            onUpdateAudioSettings(audioSettings.copy(muted = !audioSettings.muted))
+                        }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (audioSettings.muted) {
+                            Icons.AutoMirrored.Filled.VolumeOff
+                        } else {
+                            Icons.AutoMirrored.Filled.VolumeUp
+                        },
+                        contentDescription = null,
+                        tint = HudWhite,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (audioSettings.muted) {
+                            stringResource(R.string.audio_muted)
+                        } else {
+                            stringResource(R.string.audio_sound_on)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = HudWhite
+                    )
+                }
+            }
+
+            if (!audioSettings.muted) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x18FFFFFF))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    AudioVolumeSliderRow(
+                        label = stringResource(R.string.audio_master),
+                        value = audioSettings.masterVolume,
+                        testTag = "audio_slider_master",
+                        accent = SignalCyan,
+                        onValueChange = { onUpdateAudioSettings(audioSettings.copy(masterVolume = it)) }
+                    )
+                    AudioVolumeSliderRow(
+                        label = stringResource(R.string.audio_engine),
+                        value = audioSettings.engineVolume,
+                        testTag = "audio_slider_engine",
+                        accent = SaffronPrimary,
+                        onValueChange = { onUpdateAudioSettings(audioSettings.copy(engineVolume = it)) }
+                    )
+                    AudioVolumeSliderRow(
+                        label = stringResource(R.string.audio_ambience),
+                        value = audioSettings.ambienceVolume,
+                        testTag = "audio_slider_ambience",
+                        accent = SignalMint,
+                        onValueChange = { onUpdateAudioSettings(audioSettings.copy(ambienceVolume = it)) }
+                    )
+                }
+            }
+
+            // Over-the-shoulder look sensitivity slider
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x18FFFFFF))
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.pause_camera_sensitivity),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HudMuted,
+                        modifier = Modifier.width(108.dp)
+                    )
+                    Slider(
+                        value = cameraSensitivity,
+                        onValueChange = onUpdateCameraSensitivity,
+                        valueRange = 0.4f..2.2f,
+                        modifier = Modifier
+                            .testTag("camera_sensitivity_slider")
+                            .weight(1f)
+                            .height(48.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = SignalCyan,
+                            activeTrackColor = SignalCyan,
+                            inactiveTrackColor = Color(0x33FFFFFF)
+                        )
+                    )
+                    Text(
+                        text = "${(cameraSensitivity * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HudWhite,
+                        modifier = Modifier.width(38.dp)
+                    )
                 }
             }
 
@@ -299,6 +469,50 @@ private fun PauseOptionChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) HudWhite else HudMuted
+        )
+    }
+}
+
+@Composable
+private fun AudioVolumeSliderRow(
+    label: String,
+    value: Float,
+    testTag: String,
+    accent: Color,
+    onValueChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = HudMuted,
+            modifier = Modifier.width(64.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            modifier = Modifier
+                .testTag(testTag)
+                .weight(1f)
+                .height(48.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = Color(0x33FFFFFF)
+            )
+        )
+        Text(
+            text = "${(value * 100).toInt()}%",
+            style = MaterialTheme.typography.labelSmall,
+            color = HudWhite,
+            modifier = Modifier.width(36.dp)
         )
     }
 }

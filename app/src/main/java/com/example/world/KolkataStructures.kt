@@ -319,58 +319,68 @@ object KolkataStructures {
     }
 
     /**
-     * Iconic Howrah Bridge (Rabindra Setu) distant cantilever steel truss landmark
-     * spanning across the Hooghly River on the NW horizon.
+     * Iconic Howrah Bridge (Rabindra Setu) cantilever steel truss landmark spanning across the
+     * Hooghly River along the NW Riverside District waterfront (z = -720m).
      */
     fun addHowrahBridgeLandmark(
         skyline: MeshBuilder,
         water: MeshBuilder
     ) {
-        val riverZ = -182f
-        val bridgeY = 7.5f
+        val riverZ = -728f
+        val bridgeY = 8.5f
         val steel = CinematicArtPalette.BRIDGE_STEEL
         val steelDark = CinematicArtPalette.BRIDGE_STEEL_DARK
         val deckCol = CinematicArtPalette.ASPHALT_BASE
 
-        water.addHorizontalRect(-95f, riverZ, 195f, 34f, -0.02f, CinematicArtPalette.WATER_RIVER, ao = 0.94f)
+        // Continuous Hooghly River water belt hugging North (z < -662) and West (x < -662) Riverside promenade
+        water.addHorizontalRect(-60f, -735f, 760f, 74f, -0.02f, CinematicArtPalette.WATER_RIVER, ao = 0.94f)
+        water.addHorizontalRect(-735f, -240f, 74f, 440f, -0.02f, CinematicArtPalette.WATER_RIVER, ao = 0.94f)
 
-        val towerXs = floatArrayOf(-135f, -55f)
+        val towerXs = floatArrayOf(-535f, -395f)
         for (tx in towerXs) {
-            skyline.addSoftBox(tx, 28f, riverZ - 9f, 5.5f, 56f, 4.5f, steel, bevel = 0.8f)
-            skyline.addSoftBox(tx, 28f, riverZ + 9f, 5.5f, 56f, 4.5f, steel, bevel = 0.8f)
-            skyline.addBox(tx, 52f, riverZ, 4.8f, 4.2f, 22f, steelDark)
-            skyline.addBox(tx, 34f, riverZ, 4.2f, 3.2f, 20f, steelDark)
-            skyline.addBox(tx, 18f, riverZ, 4.2f, 2.8f, 20f, steelDark)
-            skyline.addSoftBox(tx, 3.8f, riverZ, 11f, 8.2f, 26f, CinematicArtPalette.WARM_LIMESTONE, bevel = 1.2f)
+            skyline.addSoftBox(tx, 31f, riverZ - 9.5f, 6.2f, 62f, 5.0f, steel, bevel = 0.85f)
+            skyline.addSoftBox(tx, 31f, riverZ + 9.5f, 6.2f, 62f, 5.0f, steel, bevel = 0.85f)
+            skyline.addBox(tx, 58f, riverZ, 5.2f, 4.4f, 23f, steelDark)
+            skyline.addBox(tx, 38f, riverZ, 4.6f, 3.4f, 21f, steelDark)
+            skyline.addBox(tx, 20f, riverZ, 4.6f, 3.0f, 21f, steelDark)
+            skyline.addSoftBox(tx, 4.2f, riverZ, 12f, 8.8f, 27f, CinematicArtPalette.WARM_LIMESTONE, bevel = 1.2f)
         }
 
-        skyline.addBox(-95f, bridgeY, riverZ, 188f, 2.8f, 18f, deckCol)
+        skyline.addBox(-465f, bridgeY, riverZ, 260f, 3.0f, 19f, deckCol)
 
-        val segs = 12
+        val segs = 14
         for (i in 0 until segs) {
             val t0 = i.toFloat() / segs
             val t1 = (i + 1).toFloat() / segs
-            val x0 = -175f + t0 * 160f
-            val x1 = -175f + t1 * 160f
+            val x0 = -590f + t0 * 250f
+            val x1 = -590f + t1 * 250f
             val xm = (x0 + x1) * 0.5f
             val h0 = bridgeChordHeight(x0)
             val h1 = bridgeChordHeight(x1)
             val hm = (h0 + h1) * 0.5f
             val span = (x1 - x0)
 
-            for (dz in floatArrayOf(-8.5f, 8.5f)) {
-                skyline.addBox(xm, hm, riverZ + dz, span + 1.2f, 2.4f, 2.2f, steel)
+            for (dz in floatArrayOf(-9.0f, 9.0f)) {
+                skyline.addBox(xm, hm, riverZ + dz, span + 1.2f, 2.5f, 2.2f, steel)
                 val hangerH = (hm - bridgeY).coerceAtLeast(2f)
                 skyline.addBox(x0, bridgeY + hangerH * 0.5f, riverZ + dz, 1.5f, hangerH, 1.5f, steelDark)
             }
         }
+
+        // Cute pastel wooden Hooghly river ferry boats
+        for (bx in floatArrayOf(-290f, -610f)) {
+            skyline.addSoftBox(bx, 0.9f, -708f, 14f, 1.8f, 4.5f, CinematicArtPalette.WARM_TERRACOTTA, bevel = 0.8f)
+            skyline.addSoftBox(bx, 2.4f, -708f, 7.5f, 1.4f, 3.4f, CinematicArtPalette.CREAM_PLASTER, bevel = 0.4f)
+        }
+        skyline.addSoftBox(-704f, 0.9f, -320f, 4.5f, 1.8f, 14f, CinematicArtPalette.KOLKATA_BLUE, bevel = 0.8f)
+        skyline.addSoftBox(-704f, 2.4f, -320f, 3.4f, 1.4f, 7.5f, CinematicArtPalette.CREAM_PLASTER, bevel = 0.4f)
     }
 
     private fun bridgeChordHeight(x: Float): Float {
-        val distL = kotlin.math.abs(x + 135f)
-        val distR = kotlin.math.abs(x + 55f)
+        val distL = kotlin.math.abs(x + 535f)
+        val distR = kotlin.math.abs(x + 395f)
         val d = kotlin.math.min(distL, distR)
-        return (54f - d * 0.72f).coerceAtLeast(22f)
+        return (59f - d * 0.62f).coerceAtLeast(23f)
     }
 
     /** Roadside Kolkata tea stall (`চা ও টিফিন`) with soft rounded canopy roof and counter. */
@@ -422,24 +432,27 @@ object KolkataStructures {
         val blue = CinematicArtPalette.KOLKATA_BLUE
         val white = CinematicArtPalette.KOLKATA_WHITE
         val lampGlow = CinematicArtPalette.SUN_DISK_CREAM
-        detail.addCylinderY(x, 0f, z, 0.22f, 0.16f, 1.2f, 6, blue)
-        detail.addCylinderY(x, 1.2f, z, 0.12f, 0.08f, 5.2f, 6, white)
+        detail.addCylinderY(x, 0f, z, 0.22f, 0.16f, 1.2f, 5, blue)
+        detail.addCylinderY(x, 1.2f, z, 0.12f, 0.08f, 5.2f, 5, white)
         detail.addBox(x, 6.2f, z, 1.5f, 0.12f, 0.14f, blue)
-        detail.addFluffyPuff(x - 0.65f, 6.45f, z, 0.18f, 0.20f, 0.18f, lampGlow, lampGlow, slices = 5, stacks = 2)
-        detail.addFluffyPuff(x + 0.65f, 6.45f, z, 0.18f, 0.20f, 0.18f, lampGlow, lampGlow, slices = 5, stacks = 2)
-        detail.addFluffyPuff(x, 6.65f, z, 0.21f, 0.24f, 0.21f, lampGlow, lampGlow, slices = 5, stacks = 2)
+        detail.addBox(x - 0.65f, 6.45f, z, 0.30f, 0.34f, 0.30f, lampGlow)
+        detail.addBox(x + 0.65f, 6.45f, z, 0.30f, 0.34f, 0.30f, lampGlow)
+        detail.addBox(x, 6.65f, z, 0.34f, 0.40f, 0.34f, lampGlow)
     }
 
-    /** Traffic signal gantry at major Kolkata intersections. */
-    fun addTrafficSignal(detail: MeshBuilder, x: Float, z: Float, isRedActive: Boolean) {
+    /** Traffic signal gantry at major Kolkata intersections (active lamps driven live by TrafficSignalController). */
+    fun addTrafficSignal(detail: MeshBuilder, x: Float, z: Float, isRedActive: Boolean = false) {
         val pole = 0xFF3E4856.toInt()
         detail.addCylinderY(x, 0f, z, 0.14f, 0.11f, 5.2f, 6, pole)
-        detail.addSoftBox(x, 4.9f, z, 0.48f, 1.28f, 0.48f, 0xFF232A34.toInt(), bevel = 0.08f)
-        detail.addBox(x, 5.30f, z + 0.25f, 0.28f, 0.28f, 0.06f, if (isRedActive) 0xFFEB524B.toInt() else 0xFF4A2222.toInt())
-        detail.addBox(x, 4.90f, z + 0.25f, 0.28f, 0.28f, 0.06f, 0xFF5A4924.toInt())
-        detail.addBox(x, 4.50f, z + 0.25f, 0.28f, 0.28f, 0.06f, if (!isRedActive) 0xFF4DD684.toInt() else 0xFF1A422B.toInt())
-        detail.addBox(x, 5.30f, z - 0.25f, 0.28f, 0.28f, 0.06f, if (!isRedActive) 0xFFEB524B.toInt() else 0xFF4A2222.toInt())
-        detail.addBox(x, 4.50f, z - 0.25f, 0.28f, 0.28f, 0.06f, if (isRedActive) 0xFF4DD684.toInt() else 0xFF1A422B.toInt())
+        detail.addSoftBox(x, 4.9f, z, 0.50f, 1.32f, 0.50f, 0xFF232A34.toInt(), bevel = 0.08f)
+        // Dim unlit socket backplates; live active Red/Amber/Green aspect is rendered dynamically
+        for (dy in floatArrayOf(5.30f, 4.90f, 4.50f)) {
+            detail.addBox(x, dy, z + 0.25f, 0.24f, 0.24f, 0.04f, 0xFF1A1F26.toInt())
+            detail.addBox(x, dy, z - 0.25f, 0.24f, 0.24f, 0.04f, 0xFF1A1F26.toInt())
+            detail.addBox(x + 0.25f, dy, z, 0.04f, 0.24f, 0.24f, 0xFF1A1F26.toInt())
+            detail.addBox(x - 0.25f, dy, z, 0.04f, 0.24f, 0.24f, 0xFF1A1F26.toInt())
+        }
+        if (isRedActive && false) Unit
     }
 
     /** Multi-puff fluffy animated-film neem/banyan tree with soft ground contact shadow. */
@@ -477,7 +490,107 @@ object KolkataStructures {
         addSignBoard(signage, x, 3.45f, z + when (facingDir) { 0 -> 0.12f; 1 -> -0.12f; else -> 0f }, 2.9f, 0.95f, facingDir, slot)
     }
 
-    /** Soft chamfered pastel skyline cluster for surrounding Kolkata horizon depth. */
+    /** Charming 1-2 floor garden house / suburban villa with soft terracotta hipped roof. */
+    fun addSuburbanVilla(
+        detail: MeshBuilder,
+        farLod: MeshBuilder,
+        cx: Float, cz: Float,
+        w: Float, d: Float,
+        wallColor: Int,
+        roofColor: Int = CinematicArtPalette.WARM_TERRACOTTA
+    ) {
+        val h = 4.6f
+        detail.addSoftBox(cx, h * 0.5f, cz, w, h, d, wallColor, bevel = 0.45f, bottomAo = 0.82f, topAo = 1f)
+        detail.addTaperedBox(cx, h, cz, w + 1.1f, d + 1.1f, w * 0.45f, d * 0.45f, 2.1f, color = roofColor)
+        detail.addBox(cx, h * 0.55f, cz + d * 0.5f + 0.08f, w * 0.55f, 1.6f, 0.12f, CinematicArtPalette.WINDOW_SOFT_SLATE)
+        detail.addBox(cx, h * 0.55f, cz - d * 0.5f - 0.08f, w * 0.55f, 1.6f, 0.12f, CinematicArtPalette.WINDOW_SOFT_SLATE)
+        farLod.addSoftBox(cx, (h + 1.4f) * 0.5f, cz, w, h + 1.4f, d, wallColor, bevel = 0.45f)
+    }
+
+    /** Multi-story pastel neighborhood apartment block with inset terraces & water tank. */
+    fun addResidentialApartment(
+        detail: MeshBuilder,
+        farLod: MeshBuilder,
+        cx: Float, cz: Float,
+        w: Float, d: Float,
+        floors: Int,
+        wallColor: Int
+    ) {
+        val h = floors * 3.2f
+        detail.addSoftBox(cx, h * 0.5f, cz, w, h, d, wallColor, bevel = 0.5f, bottomAo = 0.80f, topAo = 1f)
+        detail.addSoftBox(cx, h + 0.35f, cz, w + 0.3f, 0.7f, d + 0.3f, CinematicArtPalette.CREAM_PLASTER, bevel = 0.45f)
+        detail.addCylinderY(cx + w * 0.2f, h + 0.7f, cz - d * 0.2f, 0.85f, 0.85f, 1.4f, 8, CinematicArtPalette.KOLKATA_BLUE)
+        val glass = CinematicArtPalette.WINDOW_SOFT_SLATE
+        for (f in 0 until floors) {
+            val fy = f * 3.2f + 1.65f
+            detail.addBox(cx, fy, cz + d * 0.5f + 0.06f, w * 0.72f, 1.35f, 0.12f, glass)
+            detail.addBox(cx, fy, cz - d * 0.5f - 0.06f, w * 0.72f, 1.35f, 0.12f, glass)
+            detail.addBox(cx + w * 0.5f + 0.06f, fy, cz, 0.12f, 1.35f, d * 0.72f, glass)
+            detail.addBox(cx - w * 0.5f - 0.06f, fy, cz, 0.12f, 1.35f, d * 0.72f, glass)
+        }
+        farLod.addSoftBox(cx, h * 0.5f, cz, w, h, d, wallColor, bevel = 0.5f)
+    }
+
+    /** Soft white marble gazebo pavilion for Park District green lungs. */
+    fun addParkPavilion(detail: MeshBuilder, farLod: MeshBuilder, cx: Float, cz: Float) {
+        val marble = CinematicArtPalette.MARBLE_VICTORIA
+        val trim = CinematicArtPalette.MARBLE_SHADE
+        detail.addCylinderY(cx, 0f, cz, 5.2f, 5.0f, 0.6f, 8, trim)
+        for (i in 0 until 6) {
+            val a = (i / 6f) * (PI * 2f).toFloat()
+            detail.addCylinderY(cx + cos(a) * 3.8f, 0.6f, cz + sin(a) * 3.8f, 0.28f, 0.22f, 3.4f, 6, marble)
+        }
+        detail.addCylinderY(cx, 4.0f, cz, 5.4f, 4.4f, 0.5f, 8, trim)
+        detail.addFluffyPuff(cx, 5.4f, cz, 4.2f, 2.2f, 4.2f, marble, trim, slices = 8, stacks = 3)
+        farLod.addCylinderY(cx, 0f, cz, 4.8f, 4.4f, 5.2f, 6, marble)
+    }
+
+    /** Secondary roundabout center island sculpture tailored per district. */
+    fun addDistrictRotaryMonument(
+        detail: MeshBuilder,
+        farLod: MeshBuilder,
+        shadows: MeshBuilder,
+        cx: Float,
+        cz: Float,
+        radius: Float,
+        kind: Int // 0=Business Spire, 1=Park Fountain, 2=Riverside Compass, 3=Market Clocktower
+    ) {
+        val stone = CinematicArtPalette.WARM_LIMESTONE
+        val cream = CinematicArtPalette.CREAM_PLASTER
+        detail.addCylinderY(cx, 0f, cz, radius, radius - 0.1f, 0.36f, 18, stone, bottomAo = 0.74f)
+        detail.addCylinderY(cx, 0.36f, cz, radius - 0.7f, radius - 0.8f, 0.08f, 18, CinematicArtPalette.GRASS_INFIELD)
+        farLod.addCylinderY(cx, 0f, cz, radius, radius - 0.2f, 0.45f, 8, stone)
+
+        when (kind) {
+            0 -> { // Business Hub Glass & Steel Spire
+                detail.addCylinderY(cx, 0.44f, cz, 3.4f, 2.6f, 1.2f, 8, CinematicArtPalette.MODERN_FRAME)
+                detail.addTaperedBox(cx, 1.64f, cz, 3.6f, 3.6f, 0.7f, 0.7f, 14f, color = CinematicArtPalette.MODERN_GLASS)
+                farLod.addCylinderY(cx, 0.45f, cz, 2.0f, 0.6f, 14f, 6, CinematicArtPalette.MODERN_GLASS)
+            }
+            1 -> { // Park Sarovar Tiered Lotus Fountain
+                detail.addCylinderY(cx, 0.44f, cz, 4.6f, 4.4f, 0.7f, 12, cream)
+                detail.addCylinderY(cx, 1.14f, cz, 4.1f, 4.1f, 0.12f, 12, CinematicArtPalette.WATER_LAGOON)
+                detail.addCylinderY(cx, 1.2f, cz, 1.3f, 0.9f, 2.8f, 8, cream)
+                detail.addFluffyPuff(cx, 4.6f, cz, 1.5f, 1.4f, 1.5f, CinematicArtPalette.FLOWER_MARIGOLD, CinematicArtPalette.FLOWER_BLOSSOM, slices = 8, stacks = 2)
+                farLod.addCylinderY(cx, 0.45f, cz, 4.4f, 1.4f, 4.5f, 6, cream)
+            }
+            2 -> { // Riverside Maritime Beacon
+                detail.addSoftBox(cx, 1.2f, cz, 4.8f, 1.6f, 4.8f, stone, bevel = 0.4f)
+                detail.addCylinderY(cx, 2.0f, cz, 1.4f, 0.7f, 11.5f, 8, CinematicArtPalette.KOLKATA_BLUE)
+                detail.addFluffyPuff(cx, 14.2f, cz, 1.4f, 1.4f, 1.4f, CinematicArtPalette.SUN_DISK_CREAM, CinematicArtPalette.PASTEL_YELLOW, slices = 6, stacks = 2)
+                farLod.addCylinderY(cx, 0.45f, cz, 2.0f, 0.8f, 13f, 6, CinematicArtPalette.KOLKATA_BLUE)
+            }
+            else -> { // Market Square Heritage Clocktower
+                detail.addSoftBox(cx, 4.8f, cz, 4.2f, 9.0f, 4.2f, CinematicArtPalette.WARM_TERRACOTTA, bevel = 0.45f)
+                detail.addSoftBox(cx, 9.6f, cz, 4.6f, 1.8f, 4.6f, cream, bevel = 0.35f)
+                detail.addTaperedBox(cx, 10.5f, cz, 4.2f, 4.2f, 0.4f, 0.4f, 3.6f, color = CinematicArtPalette.SHUTTER_TEAL_GREEN)
+                farLod.addSoftBox(cx, 5.5f, cz, 4.2f, 11.0f, 4.2f, CinematicArtPalette.WARM_TERRACOTTA, bevel = 0.4f)
+            }
+        }
+        shadows.addHorizontalDecal(cx - 0.5f, cz - 0.4f, 5.2f, 5.2f, 0.42f)
+    }
+
+    /** Soft chamfered pastel skyline cluster framing the distant 1.5 km perimeter. */
     fun addSkylineCluster(skyline: MeshBuilder) {
         val palette = intArrayOf(
             0xFFB2BDC9.toInt(),
@@ -486,20 +599,17 @@ object KolkataStructures {
             CinematicArtPalette.SOFT_CORAL,
             CinematicArtPalette.MINT_HERITAGE
         )
-        val step = (PI * 2.0 / 32.0).toFloat()
-        for (i in 0 until 32) {
+        val step = (PI * 2.0 / 48.0).toFloat()
+        for (i in 0 until 48) {
             val a = i * step
-            val px = cos(a) * 165f
-            val pz = sin(a) * 165f
-            if (pz < -118f && px in -175f..-18f) continue
-            val h = 14f + ((i * 19) % 28).toFloat()
-            val w = 13f + ((i * 11) % 10).toFloat()
-            val d = 12f + ((i * 7) % 9).toFloat()
+            val px = cos(a) * 825f
+            val pz = sin(a) * 825f
+            if (pz < -660f && px in -640f..-280f) continue
+            val h = 24f + ((i * 19) % 36).toFloat()
+            val w = 22f + ((i * 11) % 14).toFloat()
+            val d = 20f + ((i * 7) % 12).toFloat()
             val col = palette[i % palette.size]
-            skyline.addSoftBox(px, h * 0.5f, pz, w, h, d, col, bevel = 1.4f, bottomAo = 0.74f, topAo = 0.98f)
-            if (i % 2 == 0) {
-                skyline.addBox(px, h * 0.65f, pz, w + 0.3f, 2.2f, d + 0.3f, CinematicArtPalette.MODERN_GLASS)
-            }
+            skyline.addSoftBox(px, h * 0.5f, pz, w, h, d, col, bevel = 1.6f, bottomAo = 0.74f, topAo = 0.98f)
         }
     }
 }

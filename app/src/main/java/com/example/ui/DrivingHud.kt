@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Refresh
@@ -42,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.camera.CameraMode
+import com.example.character.PlayerControlMode
 import com.example.controls.ControlsManager
 import com.example.game.HudTelemetry
+import com.example.life.CityLifeCatalog
 import com.example.ui.theme.BrakeRed
 import com.example.ui.theme.CockpitBorder
 import com.example.ui.theme.CockpitSurfaceStrong
@@ -62,9 +69,30 @@ fun DrivingHud(
     onSwitchCamera: () -> Unit,
     onCycleDistance: () -> Unit,
     onResetVehicle: () -> Unit,
+    onExitVehicle: () -> Unit = {},
+    onOpenInventory: () -> Unit = {},
+    onLeaveInterior: () -> Unit = {},
+    onContextInteract: () -> Unit = { controls.triggerInteract() },
     modifier: Modifier = Modifier
 ) {
+    val isInVehicle = telemetry.controlMode == PlayerControlMode.IN_VEHICLE
+    val isInInterior = telemetry.controlMode == PlayerControlMode.IN_INTERIOR
+    val mapX = if (isInVehicle) telemetry.vehicleX else telemetry.playerX
+    val mapZ = if (isInVehicle) telemetry.vehicleZ else telemetry.playerZ
+    val mapYaw = if (isInVehicle) telemetry.vehicleYaw else telemetry.playerYaw
+
     Box(modifier = modifier.fillMaxSize()) {
+        // Full right-side touch-drag look pad underneath on-foot buttons
+        if (!isInVehicle) {
+            CameraLookPad(
+                controls = controls,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxSize(1f)
+                    .padding(start = 180.dp)
+            )
+        }
+
         // Subtle red screen-edge impact pulse on guardrail bump
         if (telemetry.collisionFlash > 0.02f) {
             Box(
@@ -101,48 +129,110 @@ fun DrivingHud(
                     testTag = "pause_button",
                     accentColor = HudWhite
                 )
-                MiniMapOverlay(
-                    vehicleX = telemetry.vehicleX,
-                    vehicleZ = telemetry.vehicleZ,
-                    vehicleYaw = telemetry.vehicleYaw,
-                    activeMap = telemetry.activeMap
-                )
+                if (!isInInterior) {
+                    MiniMapOverlay(
+                        vehicleX = mapX,
+                        vehicleZ = mapZ,
+                        vehicleYaw = mapYaw,
+                        activeMap = telemetry.activeMap,
+                        trafficDots = telemetry.trafficDots,
+                        parkedCarX = if (!isInVehicle) telemetry.vehicleX else null,
+                        parkedCarZ = if (!isInVehicle) telemetry.vehicleZ else null
+                    )
+                }
             }
 
-            // TOP-CENTER: Sleek automotive digital Speedometer + Gear + FPS
-            SpeedTelemetryPill(
-                telemetry = telemetry,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            // TOP-CENTER: Speedometer when driving, or compact Life Status bar on foot / indoors
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (isInVehicle) {
+                    SpeedTelemetryPill(telemetry = telemetry)
+                } else {
+                    LifeStatusBar(
+                        placeName = telemetry.activeInteriorPlaceId?.let { CityLifeCatalog.placeById[it]?.displayName },
+                        moneyInr = telemetry.moneyInr,
+                        energy = telemetry.energy,
+                        fps = telemetry.fps
+                    )
+                }
 
-            // TOP-RIGHT: Camera Switch, Chase Distance (when chase active), Reset Vehicle
+                telemetry.lifeBannerMessage?.let { msg ->
+                    Box(
+                        modifier = Modifier
+                            .testTag("life_banner_toast")
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CockpitSurfaceStrong)
+                            .border(1.dp, SaffronPrimary.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = HudWhite
+                        )
+                    }
+                }
+            }
+
+            // TOP-RIGHT: Camera Switch / Distance (vehicle) or Bag / Leave Room (foot/interior) + Reset
             Row(
                 modifier = Modifier.align(Alignment.TopEnd),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (telemetry.cameraMode == CameraMode.THIRD_PERSON) {
+                if (isInVehicle) {
                     HudChipButton(
-                        icon = Icons.Filled.ZoomOutMap,
-                        label = telemetry.chaseDistance.label,
-                        contentDescription = stringResource(R.string.btn_distance_cd),
-                        onClick = onCycleDistance,
-                        testTag = "camera_distance_button",
-                        accentColor = SignalMint
+                        icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                        label = stringResource(R.string.btn_exit_car),
+                        contentDescription = stringResource(R.string.btn_exit_car_cd),
+                        onClick = onExitVehicle,
+                        testTag = "exit_vehicle_button",
+                        accentColor = SaffronPrimary
+                    )
+                    if (telemetry.cameraMode == CameraMode.THIRD_PERSON) {
+                        HudChipButton(
+                            icon = Icons.Filled.ZoomOutMap,
+                            label = telemetry.chaseDistance.label,
+                            contentDescription = stringResource(R.string.btn_distance_cd),
+                            onClick = onCycleDistance,
+                            testTag = "camera_distance_button",
+                            accentColor = SignalMint
+                        )
+                    }
+                    HudChipButton(
+                        icon = Icons.Filled.Cameraswitch,
+                        label = if (telemetry.cameraMode == CameraMode.THIRD_PERSON) {
+                            stringResource(R.string.cam_chase)
+                        } else {
+                            stringResource(R.string.cam_top)
+                        },
+                        contentDescription = stringResource(R.string.btn_camera_cd),
+                        onClick = onSwitchCamera,
+                        testTag = "camera_switch_button",
+                        accentColor = SignalCyan
+                    )
+                } else {
+                    if (isInInterior) {
+                        HudChipButton(
+                            icon = Icons.AutoMirrored.Filled.Logout,
+                            label = stringResource(R.string.btn_leave_room),
+                            contentDescription = stringResource(R.string.btn_leave_room_cd),
+                            onClick = onLeaveInterior,
+                            testTag = "leave_room_button",
+                            accentColor = SignalMint
+                        )
+                    }
+                    HudIconButton(
+                        icon = Icons.Filled.Backpack,
+                        contentDescription = stringResource(R.string.btn_bag_cd),
+                        onClick = onOpenInventory,
+                        testTag = "inventory_button",
+                        accentColor = SignalCyan
                     )
                 }
-                HudChipButton(
-                    icon = Icons.Filled.Cameraswitch,
-                    label = if (telemetry.cameraMode == CameraMode.THIRD_PERSON) {
-                        stringResource(R.string.cam_chase)
-                    } else {
-                        stringResource(R.string.cam_top)
-                    },
-                    contentDescription = stringResource(R.string.btn_camera_cd),
-                    onClick = onSwitchCamera,
-                    testTag = "camera_switch_button",
-                    accentColor = SignalCyan
-                )
                 HudIconButton(
                     icon = Icons.Filled.Refresh,
                     contentDescription = stringResource(R.string.btn_reset_cd),
@@ -152,24 +242,124 @@ fun DrivingHud(
                 )
             }
 
-            // BOTTOM-LEFT: Continuous multi-touch Left / Right Steering Controls
-            SteeringPad(
-                controls = controls,
-                activeInput = telemetry.input,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(bottom = 4.dp)
-            )
+            if (isInVehicle) {
+                // BOTTOM-LEFT: Continuous multi-touch Left / Right Steering Controls
+                SteeringPad(
+                    controls = controls,
+                    activeInput = telemetry.input,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = 4.dp)
+                )
 
-            // BOTTOM-RIGHT: Continuous multi-touch Reverse / Brake / Accelerator Pedals
-            PedalCluster(
-                controls = controls,
-                activeInput = telemetry.input,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 4.dp)
+                // BOTTOM-RIGHT: Continuous multi-touch Reverse / Brake / Accelerator Pedals
+                PedalCluster(
+                    controls = controls,
+                    activeInput = telemetry.input,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 4.dp)
+                )
+            } else {
+                // BOTTOM-LEFT: Virtual analog walking/running joystick
+                VirtualJoystickPad(
+                    controls = controls,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = 2.dp)
+                )
+
+                // BOTTOM-RIGHT: Run toggle, Jump, and Context Interact action cluster
+                OnFootActionCluster(
+                    controls = controls,
+                    activeInput = telemetry.input,
+                    contextPrompt = telemetry.contextAction?.label,
+                    onContextInteract = onContextInteract,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifeStatusBar(
+    placeName: String?,
+    moneyInr: Int,
+    energy: Float,
+    fps: Int,
+    modifier: Modifier = Modifier
+) {
+    val energyFrac = (energy / 100f).coerceIn(0f, 1f)
+    val energyColor = when {
+        energyFrac > 0.55f -> SignalMint
+        energyFrac > 0.25f -> ReverseAmber
+        else -> BrakeRed
+    }
+    Row(
+        modifier = modifier
+            .testTag("life_status_bar")
+            .clip(RoundedCornerShape(14.dp))
+            .background(CockpitSurfaceStrong)
+            .border(1.dp, CockpitBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = placeName ?: stringResource(R.string.mode_on_foot),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = SignalCyan
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(
+                imageVector = Icons.Filled.AccountBalanceWallet,
+                contentDescription = null,
+                tint = SignalMint,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = "₹$moneyInr",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = SignalMint
             )
         }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(
+                imageVector = Icons.Filled.Bolt,
+                contentDescription = null,
+                tint = energyColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .width(46.dp)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0x33FFFFFF))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width((46f * energyFrac).dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(energyColor)
+                )
+            }
+        }
+
+        Text(
+            text = "$fps FPS",
+            style = MaterialTheme.typography.labelSmall,
+            color = HudMuted
+        )
     }
 }
 
