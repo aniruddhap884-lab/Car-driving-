@@ -172,13 +172,13 @@ class LitShaderProgram {
                 float ndl = max(dot(n, l), 0.0);
                 // Soft Half-Lambert wrap diffuse gives rounded trees, buildings & fenders velvety film shading
                 float wrapDiff = dot(n, l) * 0.5 + 0.5;
-                float softSun = pow(clamp(wrapDiff, 0.0, 1.0), 1.35);
+                float softSun = pow(clamp(wrapDiff, 0.0001, 1.0), 1.35);
                 // Warm sunset-peach bounce from below + gentle pastel sky blue ambient from above
                 float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
                 vec3 ambient = mix(vec3(0.45, 0.39, 0.37), vec3(0.66, 0.77, 0.92), hemi) * vAo;
                 vec3 sun = vec3(1.0, 0.91, 0.76) * (0.48 * ndl + 0.36 * softSun) * (0.48 + 0.52 * vAo);
                 // Subtle warm golden-hour rim lift along silhouettes
-                float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6) * clamp(dot(-l, v) * 0.5 + 0.5, 0.0, 1.0);
+                float rim = pow(max(1.0 - max(dot(n, v), 0.0), 0.0001), 2.6) * clamp(dot(-l, v) * 0.5 + 0.5, 0.0, 1.0);
                 vec3 rimGlow = vec3(0.98, 0.80, 0.62) * rim * 0.14 * vAo;
 
                 // Textured albedo modulated by pastel-balanced vertex color
@@ -190,11 +190,11 @@ class LitShaderProgram {
                 vec3 fresnelColor = vec3(0.0);
                 if (uSpecStrength > 0.001) {
                     vec3 h = normalize(l + v);
-                    float ndh = max(dot(n, h), 0.0);
+                    float ndh = max(dot(n, h), 0.0001);
                     specTerm = pow(ndh, uShininess) * uSpecStrength * (0.30 + 0.70 * softSun);
                 }
                 if (uFresnelStrength > 0.001) {
-                    float f = pow(1.0 - max(dot(n, v), 0.0), 2.8);
+                    float f = pow(max(1.0 - max(dot(n, v), 0.0), 0.0001), 2.8);
                     vec3 skyRefl = mix(vec3(0.98, 0.82, 0.68), vec3(0.74, 0.89, 1.0), hemi);
                     fresnelColor = skyRefl * f * uFresnelStrength;
                 }
@@ -202,7 +202,7 @@ class LitShaderProgram {
                 vec3 lit = baseColor * (ambient + sun + uEmissiveBoost) + rimGlow + vec3(1.0, 0.95, 0.86) * specTerm + fresnelColor;
 
                 // Warm sunset atmospheric horizon mist with forward sun glow
-                float sunScatter = pow(max(dot(-v, l), 0.0), 3.6) * 0.62;
+                float sunScatter = pow(max(dot(-v, l), 0.0001), 3.6) * 0.62;
                 vec3 fogMix = mix(uFogColor, uFogSunColor, sunScatter);
                 float fogFactor = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
                 vec3 finalColor = mix(lit, fogMix, fogFactor);
