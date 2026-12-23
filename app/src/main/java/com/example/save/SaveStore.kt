@@ -50,11 +50,23 @@ class SaveStore(context: Context) {
             prefs.edit().putString(KEY_GRAPHICS_QUALITY, value.name).apply()
         }
 
+    var selectedMap: com.example.world.GameMapId
+        get() {
+            val raw = prefs.getString(KEY_SELECTED_MAP, com.example.world.GameMapId.TEST_TRACK.name)
+            return runCatching {
+                com.example.world.GameMapId.valueOf(raw ?: com.example.world.GameMapId.TEST_TRACK.name)
+            }.getOrDefault(com.example.world.GameMapId.TEST_TRACK)
+        }
+        set(value) {
+            prefs.edit().putString(KEY_SELECTED_MAP, value.name).apply()
+        }
+
     private companion object {
         const val PREFS_NAME = "city_drive_save_v1"
         const val KEY_BEST_SPEED = "best_speed_kmh"
         const val KEY_CAMERA_MODE = "camera_mode"
         const val KEY_CHASE_DIST = "chase_distance"
         const val KEY_GRAPHICS_QUALITY = "graphics_quality"
+        const val KEY_SELECTED_MAP = "selected_map"
     }
 }

@@ -104,7 +104,8 @@ fun DrivingHud(
                 MiniMapOverlay(
                     vehicleX = telemetry.vehicleX,
                     vehicleZ = telemetry.vehicleZ,
-                    vehicleYaw = telemetry.vehicleYaw
+                    vehicleYaw = telemetry.vehicleYaw,
+                    activeMap = telemetry.activeMap
                 )
             }
 

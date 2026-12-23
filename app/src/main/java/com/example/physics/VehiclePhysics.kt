@@ -18,7 +18,8 @@ import kotlin.math.tan
  * and suspension pitch/roll feedback.
  */
 class VehiclePhysics(
-    private val collisionWorld: CollisionWorld
+    private val collisionWorld: CollisionWorld,
+    var activeMap: MapLayout = TestTrackLayout
 ) {
     private val collisionResult = CollisionResult()
 
@@ -41,7 +42,7 @@ class VehiclePhysics(
         var lateralVel = state.velocity.x * rightX + state.velocity.z * rightZ
 
         // Ground surface check
-        state.onRoad = TestTrackLayout.isOnRoad(state.position.x, state.position.z)
+        state.onRoad = activeMap.isOnRoad(state.position.x, state.position.z)
         val surfaceDrag = if (state.onRoad) spec.rollingDrag else spec.rollingDrag * 2.4f
         val lateralGrip = if (state.onRoad) spec.lateralGripRoad else spec.lateralGripGrass
 
@@ -135,13 +136,22 @@ class VehiclePhysics(
         state.position.x += state.velocity.x * dt
         state.position.z += state.velocity.z * dt
 
-        // Resolve guardrails, roundabout island, and arch pillars
-        collisionWorld.resolveVehicle(
-            pos = state.position,
-            vel = state.velocity,
-            vehicleRadius = spec.collisionRadius,
-            result = collisionResult
-        )
+        // Resolve map boundaries, roundabout islands, buildings, medians & static vehicles
+        if (activeMap === TestTrackLayout) {
+            collisionWorld.resolveVehicle(
+                pos = state.position,
+                vel = state.velocity,
+                vehicleRadius = spec.collisionRadius,
+                result = collisionResult
+            )
+        } else {
+            activeMap.resolveCollisions(
+                pos = state.position,
+                vel = state.velocity,
+                vehicleRadius = spec.collisionRadius,
+                result = collisionResult
+            )
+        }
 
         if (collisionResult.collided) {
             state.collisionFlash = min(1f, (collisionResult.impactSpeed / 12f).coerceIn(0.25f, 1f))

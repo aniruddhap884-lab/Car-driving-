@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">City Drive</string>
     <string name="game_subtitle">INDIAN 3D DRIVING SIMULATOR</string>
-    <string name="phase_badge">PHASE 1 PROTOTYPE</string>
+    <string name="phase_badge">PHASE 2 · KOLKATA</string>
     <string name="btn_drive">DRIVE</string>
     <string name="btn_resume">RESUME</string>
     <string name="btn_reset_car">RESET CAR</string>
@@ -14,6 +14,8 @@
     <string name="dist_near">NEAR</string>
     <string name="dist_mid">MID</string>
     <string name="dist_far">FAR</string>
+    <string name="map_test_track">TEST TRACK</string>
+    <string name="map_kolkata">KOLKATA</string>
     <string name="steer_left_cd">Steer left</string>
     <string name="steer_right_cd">Steer right</string>
     <string name="pedal_gas">GAS</string>
@@ -23,9 +25,10 @@
     <string name="hud_gear">GEAR</string>
     <string name="hud_best">BEST</string>
     <string name="pause_title">PAUSED</string>
+    <string name="pause_map_label">MAP</string>
     <string name="pause_camera_mode">CAMERA MODE</string>
     <string name="pause_camera_distance">CHASE DISTANCE</string>
     <string name="pause_graphics_quality">GRAPHICS</string>
     <string name="pause_controls_hint">Touch &amp; hold pedals or use WASD / Arrow keys, C for camera, R to reset.</string>
-    <string name="pause_prototype_note">Phase 1 active: 3D car, test road loop, arcade physics, chase &amp; top-down cameras, landscape touch controls.</string>
+    <string name="pause_prototype_note">Phase 2 active: Test Track &amp; Kolkata City District, Breeze S4, arcade physics, chase &amp; top-down cameras.</string>
 </resources>

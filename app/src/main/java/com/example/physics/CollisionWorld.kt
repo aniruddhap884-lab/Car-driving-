@@ -1,5 +1,6 @@
 package com.example.physics
 
+import com.example.world.GameMapId
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -11,7 +12,8 @@ import kotlin.math.sin
  * Both the 3D road builder, minimap overlay, and physics engine read from here so
  * rendered geometry and collision boundaries never drift out of sync.
  */
-object TestTrackLayout {
+object TestTrackLayout : MapLayout {
+    override val id: GameMapId = GameMapId.TEST_TRACK
     const val STRAIGHT_HALF_Z = 50f
     const val LOOP_RADIUS = 55f          // Also X coordinate of both straights (+/- 55m)
     const val ROAD_WIDTH = 14f
@@ -32,6 +34,14 @@ object TestTrackLayout {
     // Start/finish arch Z coordinate on east straightaway
     const val START_ARCH_Z = 18f
 
+    override val spawnX: Float = SPAWN_X
+    override val spawnZ: Float = SPAWN_Z
+    override val spawnYaw: Float = SPAWN_YAW
+    override val worldHalfW: Float = LOOP_RADIUS + WORLD_BOUNDARY_OFFSET
+    override val worldHalfH: Float = STRAIGHT_HALF_Z + LOOP_RADIUS + WORLD_BOUNDARY_OFFSET
+
+    private val collisionDelegate = CollisionWorld()
+
     // Minimum distance from the centerline oval (signed distance to road center)
     fun distanceToLoopCenterline(x: Float, z: Float): Float {
         return when {
@@ -42,7 +52,7 @@ object TestTrackLayout {
     }
 
     /** Returns true if the point lies on paved asphalt (loop, crossroad, or roundabout). */
-    fun isOnRoad(x: Float, z: Float): Boolean {
+    override fun isOnRoad(x: Float, z: Float): Boolean {
         if (abs(distanceToLoopCenterline(x, z)) <= ROAD_HALF_WIDTH) return true
         if (abs(x) <= LOOP_RADIUS && abs(z) <= CROSS_ROAD_HALF_WIDTH) return true
         val r = hypot(x, z)
@@ -50,7 +60,7 @@ object TestTrackLayout {
     }
 
     /** Returns the closest centerline X, Z and forward tangent yaw (for smart reset). */
-    fun nearestTrackPoint(x: Float, z: Float): FloatArray {
+    override fun nearestTrackPoint(x: Float, z: Float): FloatArray {
         return when {
             z > STRAIGHT_HALF_Z -> {
                 val dx = x
@@ -73,6 +83,15 @@ object TestTrackLayout {
             x >= 0f -> floatArrayOf(LOOP_RADIUS, z, 0f)
             else -> floatArrayOf(-LOOP_RADIUS, z, Math.PI.toFloat())
         }
+    }
+
+    override fun resolveCollisions(
+        pos: Vec3,
+        vel: Vec3,
+        vehicleRadius: Float,
+        result: CollisionResult
+    ) {
+        collisionDelegate.resolveVehicle(pos, vel, vehicleRadius, result)
     }
 }
 

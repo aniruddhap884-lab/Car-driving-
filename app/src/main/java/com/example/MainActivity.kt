@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
                         GamePhase.TITLE -> {
                             TitleOverlay(
                                 bestSpeedKmh = telemetry.bestSpeedKmh,
+                                activeMap = telemetry.activeMap,
+                                onSelectMap = { viewModel.selectMap(it) },
                                 onDriveClick = { viewModel.startDriving() }
                             )
                         }
@@ -124,11 +126,13 @@ class MainActivity : ComponentActivity() {
                                 cameraMode = telemetry.cameraMode,
                                 chaseDistance = telemetry.chaseDistance,
                                 graphicsQuality = telemetry.graphicsQuality,
+                                activeMap = telemetry.activeMap,
                                 onResume = { viewModel.setPaused(false) },
                                 onResetToStart = { viewModel.resetToStart() },
                                 onSelectCameraMode = { viewModel.setCameraMode(it) },
                                 onSelectChaseDistance = { viewModel.setChaseDistance(it) },
-                                onSelectGraphicsQuality = { viewModel.setGraphicsQuality(it) }
+                                onSelectGraphicsQuality = { viewModel.setGraphicsQuality(it) },
+                                onSelectMap = { viewModel.selectMap(it) }
                             )
                         }
                     }

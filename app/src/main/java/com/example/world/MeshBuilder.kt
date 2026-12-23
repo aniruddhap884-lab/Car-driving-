@@ -237,6 +237,133 @@ class MeshBuilder(initialCapacity: Int = 4096) {
         addVertex(x3, y3, z3, nx, ny, nz, r, g, b, u3, v3, ao3)
     }
 
+    fun addTriangleSmooth(
+        x1: Float, y1: Float, z1: Float, nx1: Float, ny1: Float, nz1: Float,
+        x2: Float, y2: Float, z2: Float, nx2: Float, ny2: Float, nz2: Float,
+        x3: Float, y3: Float, z3: Float, nx3: Float, ny3: Float, nz3: Float,
+        color: Int,
+        ao1: Float = 1f, ao2: Float = 1f, ao3: Float = 1f
+    ) {
+        val r = ((color shr 16) and 0xFF) / 255f
+        val g = ((color shr 8) and 0xFF) / 255f
+        val b = (color and 0xFF) / 255f
+        addVertex(x1, y1, z1, nx1, ny1, nz1, r, g, b, 0f, 0f, ao1)
+        addVertex(x2, y2, z2, nx2, ny2, nz2, r, g, b, 0f, 0f, ao2)
+        addVertex(x3, y3, z3, nx3, ny3, nz3, r, g, b, 0f, 0f, ao3)
+    }
+
+    /** Adds a quad with explicit per-vertex normals for smooth rounded animated-film shading. */
+    fun addQuadSmooth(
+        x1: Float, y1: Float, z1: Float, nx1: Float, ny1: Float, nz1: Float,
+        x2: Float, y2: Float, z2: Float, nx2: Float, ny2: Float, nz2: Float,
+        x3: Float, y3: Float, z3: Float, nx3: Float, ny3: Float, nz3: Float,
+        x4: Float, y4: Float, z4: Float, nx4: Float, ny4: Float, nz4: Float,
+        color: Int,
+        ao1: Float = 1f, ao2: Float = 1f, ao3: Float = 1f, ao4: Float = 1f
+    ) {
+        addTriangleSmooth(x1, y1, z1, nx1, ny1, nz1, x2, y2, z2, nx2, ny2, nz2, x3, y3, z3, nx3, ny3, nz3, color, ao1, ao2, ao3)
+        addTriangleSmooth(x1, y1, z1, nx1, ny1, nz1, x3, y3, z3, nx3, ny3, nz3, x4, y4, z4, nx4, ny4, nz4, color, ao1, ao3, ao4)
+    }
+
+    /**
+     * Adds a stylized soft-edged box with chamfered vertical corners and smooth corner normals
+     * so buildings, shopfronts, and vehicle bodies catch sunlight smoothly without harsh box corners.
+     */
+    fun addSoftBox(
+        cx: Float, cy: Float, cz: Float,
+        sizeX: Float, sizeY: Float, sizeZ: Float,
+        color: Int,
+        bevel: Float = 0.25f,
+        bottomAo: Float = 0.84f,
+        topAo: Float = 1f
+    ) {
+        val hx = sizeX * 0.5f
+        val hy = sizeY * 0.5f
+        val hz = sizeZ * 0.5f
+        val maxBevel = (kotlin.math.min(hx, hz) * 0.42f).coerceAtLeast(0.001f)
+        val bv = bevel.coerceIn(0.001f, maxBevel)
+        val y0 = cy - hy
+        val y1 = cy + hy
+
+        // 8 octagonal perimeter points ordered CCW around +Y (looking from top)
+        val px = floatArrayOf(
+            cx + hx - bv, cx + hx,      cx + hx,      cx + hx - bv,
+            cx - hx + bv, cx - hx,      cx - hx,      cx - hx + bv
+        )
+        val pz = floatArrayOf(
+            cz + hz,      cz + hz - bv, cz - hz + bv, cz - hz,
+            cz - hz,      cz - hz + bv, cz + hz - bv, cz + hz
+        )
+        // Smooth outward corner normals for soft animated-film shading
+        val s7 = 0.7071f
+        val pnx = floatArrayOf(0.38f, 0.92f, 0.92f, 0.38f, -0.38f, -0.92f, -0.92f, -0.38f)
+        val pnz = floatArrayOf(0.92f, 0.38f, -0.38f, -0.92f, -0.92f, -0.38f, 0.38f, 0.92f)
+        // Wait — check triangle winding! In +Y top view: (+X, +Z) -> (+X, -Z) -> (-X, -Z) -> (-X, +Z) is CCW.
+        // Side face outward normal from i to next=(i+1)%8:
+        for (i in 0 until 8) {
+            val j = (i + 1) and 7
+            addQuadSmooth(
+                px[i], y0, pz[i], pnx[i], 0.08f, pnz[i],
+                px[j], y0, pz[j], pnx[j], 0.08f, pnz[j],
+                px[j], y1, pz[j], pnx[j], 0.16f, pnz[j],
+                px[i], y1, pz[i], pnx[i], 0.16f, pnz[i],
+                color, bottomAo, bottomAo, topAo, topAo
+            )
+            // Soft top cap triangle fan
+            addTriangleSmooth(
+                cx, y1, cz, 0f, 1f, 0f,
+                px[i], y1, pz[i], pnx[i] * s7 * 0.35f, 0.95f, pnz[i] * s7 * 0.35f,
+                px[j], y1, pz[j], pnx[j] * s7 * 0.35f, 0.95f, pnz[j] * s7 * 0.35f,
+                color, topAo, topAo, topAo
+            )
+        }
+    }
+
+    /**
+     * Adds a soft, fluffy rounded puff/sphere with smooth radial vertex normals
+     * and sunlit-to-shaded vertical color blending (for clouds, trees, shrubs).
+     */
+    fun addFluffyPuff(
+        cx: Float, cy: Float, cz: Float,
+        rx: Float, ry: Float, rz: Float,
+        colorTop: Int,
+        colorBottom: Int,
+        slices: Int = 8,
+        stacks: Int = 4
+    ) {
+        val dPhi = (Math.PI / stacks).toFloat()
+        val dTheta = (Math.PI * 2.0 / slices).toFloat()
+        for (st in 0 until stacks) {
+            val p0 = -Math.PI.toFloat() * 0.5f + st * dPhi
+            val p1 = p0 + dPhi
+            val cp0 = cos(p0); val sp0 = sin(p0)
+            val cp1 = cos(p1); val sp1 = sin(p1)
+            val col = if (st < stacks / 2) colorBottom else colorTop
+            val ao0 = 0.72f + 0.28f * (st.toFloat() / stacks)
+            val ao1 = 0.72f + 0.28f * ((st + 1).toFloat() / stacks)
+
+            for (sl in 0 until slices) {
+                val t0 = sl * dTheta
+                val t1 = t0 + dTheta
+                val ct0 = cos(t0); val st0 = sin(t0)
+                val ct1 = cos(t1); val st1 = sin(t1)
+
+                val nx00 = cp0 * ct0; val ny00 = sp0; val nz00 = cp0 * st0
+                val nx10 = cp0 * ct1; val ny10 = sp0; val nz10 = cp0 * st1
+                val nx11 = cp1 * ct1; val ny11 = sp1; val nz11 = cp1 * st1
+                val nx01 = cp1 * ct0; val ny01 = sp1; val nz01 = cp1 * st0
+
+                addQuadSmooth(
+                    cx + nx00 * rx, cy + ny00 * ry, cz + nz00 * rz, nx00, ny00, nz00,
+                    cx + nx10 * rx, cy + ny10 * ry, cz + nz10 * rz, nx10, ny10, nz10,
+                    cx + nx11 * rx, cy + ny11 * ry, cz + nz11 * rz, nx11, ny11, nz11,
+                    cx + nx01 * rx, cy + ny01 * ry, cz + nz01 * rz, nx01, ny01, nz01,
+                    col, ao0, ao0, ao1, ao1
+                )
+            }
+        }
+    }
+
     /** Adds a quad with CCW winding viewed from its front normal, supporting UV & per-vertex AO. */
     fun addQuad(
         x1: Float, y1: Float, z1: Float,
@@ -567,47 +694,25 @@ class MeshBuilder(initialCapacity: Int = 4096) {
         addBox(x1 - 0.032f, cy + rRotor * 0.1f, cz - rRotor * 0.65f, 0.025f, rRotor * 0.52f, rRotor * 0.3f, caliperColor)
     }
 
-    /** Adds a stylized low-poly faceted dome/canopy with warm sunlit top and shaded cool underside AO. */
+    /** Adds a stylized soft rounded canopy with smooth radial normals and warm sunlit crown. */
     fun addLowPolyCanopy(
         cx: Float, cy: Float, cz: Float,
         radius: Float, height: Float,
         colorTop: Int, colorBottom: Int,
         segments: Int = 8
     ) {
-        val step = (Math.PI * 2.0 / segments).toFloat()
-        val rMid = radius
-        val rTop = radius * 0.52f
-        val yBot = cy - height * 0.34f
-        val yMid = cy + height * 0.08f
-        val yTop = cy + height * 0.52f
-        for (i in 0 until segments) {
-            val a0 = i * step
-            val a1 = (i + 1) * step
-            val c0 = cos(a0); val s0 = sin(a0)
-            val c1 = cos(a1); val s1 = sin(a1)
-            addTriangle(
-                cx, yBot, cz,
-                cx + c1 * rMid, yMid, cz + s1 * rMid,
-                cx + c0 * rMid, yMid, cz + s0 * rMid,
-                colorBottom,
-                ao1 = 0.66f, ao2 = 0.88f, ao3 = 0.88f
-            )
-            addQuad(
-                cx + c0 * rMid, yMid, cz + s0 * rMid,
-                cx + c1 * rMid, yMid, cz + s1 * rMid,
-                cx + c1 * rTop, yTop, cz + s1 * rTop,
-                cx + c0 * rTop, yTop, cz + s0 * rTop,
-                colorTop,
-                ao1 = 0.9f, ao2 = 0.9f, ao3 = 1f, ao4 = 1f
-            )
-            addTriangle(
-                cx, yTop + height * 0.22f, cz,
-                cx + c0 * rTop, yTop, cz + s0 * rTop,
-                cx + c1 * rTop, yTop, cz + s1 * rTop,
-                colorTop,
-                ao1 = 1f, ao2 = 0.98f, ao3 = 0.98f
-            )
-        }
+        addFluffyPuff(
+            cx = cx,
+            cy = cy + height * 0.05f,
+            cz = cz,
+            rx = radius,
+            ry = height * 0.56f,
+            rz = radius,
+            colorTop = colorTop,
+            colorBottom = colorBottom,
+            slices = segments,
+            stacks = if (segments >= 7) 4 else 3
+        )
     }
 
     fun build(): GlMesh {

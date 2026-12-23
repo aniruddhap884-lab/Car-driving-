@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.camera.CameraMode
 import com.example.camera.ChaseDistance
+import com.example.world.GameMapId
 import com.example.world.GraphicsQuality
 import com.example.ui.theme.AsphaltNight
 import com.example.ui.theme.AsphaltTextDark
@@ -52,11 +53,13 @@ fun PauseOverlay(
     cameraMode: CameraMode,
     chaseDistance: ChaseDistance,
     graphicsQuality: GraphicsQuality,
+    activeMap: GameMapId,
     onResume: () -> Unit,
     onResetToStart: () -> Unit,
     onSelectCameraMode: (CameraMode) -> Unit,
     onSelectChaseDistance: (ChaseDistance) -> Unit,
     onSelectGraphicsQuality: (GraphicsQuality) -> Unit,
+    onSelectMap: (GameMapId) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -97,6 +100,34 @@ fun PauseOverlay(
                         style = MaterialTheme.typography.labelSmall,
                         color = SaffronPrimary
                     )
+                }
+            }
+
+            // Map Selector (Test Track / Kolkata)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.pause_map_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HudMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameMapId.entries.forEach { map ->
+                        PauseOptionChip(
+                            label = if (map == GameMapId.TEST_TRACK) {
+                                stringResource(R.string.map_test_track)
+                            } else {
+                                stringResource(R.string.map_kolkata)
+                            },
+                            selected = map == activeMap,
+                            accent = SignalCyan,
+                            testTag = "pause_map_${map.name.lowercase()}",
+                            onClick = { onSelectMap(map) }
+                        )
+                    }
                 }
             }
 

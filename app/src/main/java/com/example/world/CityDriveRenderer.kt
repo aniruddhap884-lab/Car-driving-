@@ -30,6 +30,7 @@ class CityDriveRenderer(
     private val frustum = ViewFrustum()
 
     private var worldMeshes: TestRoadBuilder.WorldMeshes? = null
+    private var loadedMapId: GameMapId? = null
     private var carMeshes: CarMeshBuilder.VehicleMeshes? = null
     private var appliedQuality: GraphicsQuality? = null
 
@@ -45,19 +46,19 @@ class CityDriveRenderer(
     private var assetsReady = false
     private var firstClearDone = false
 
-    // Warm golden Indian afternoon atmospheric fog palette
-    private val fogR = 0.94f
+    // Warm soft sunset-peach atmospheric horizon palette
+    private val fogR = 0.96f
     private val fogG = 0.86f
-    private val fogB = 0.74f
+    private val fogB = 0.76f
 
     private val fogSunR = 1.0f
-    private val fogSunG = 0.90f
-    private val fogSunB = 0.72f
+    private val fogSunG = 0.86f
+    private val fogSunB = 0.67f
 
-    // Directional sun vector matching sky dome sun disk
-    private val sunDirX = 0.52f
-    private val sunDirY = 0.72f
-    private val sunDirZ = 0.34f
+    // Warm golden late-afternoon / sunset directional sun matching sky dome
+    private val sunDirX = 0.56f
+    private val sunDirY = 0.58f
+    private val sunDirZ = 0.42f
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(fogR, fogG, fogB, 1f)
@@ -80,10 +81,23 @@ class CityDriveRenderer(
         litShader.compile()
         skyShadowShader.compile()
         textures.generate(useAnisotropic = q.useAnisotropicFiltering)
-        worldMeshes = TestRoadBuilder.build().also { it.upload() }
+        loadMapMeshes(engine.activeMap)
         carMeshes = CarMeshBuilder.build(engine.vehicleSpec).also { it.upload() }
         assetsReady = true
         lastFrameNanos = System.nanoTime()
+    }
+
+    private fun loadMapMeshes(mapId: GameMapId) {
+        if (loadedMapId == mapId && worldMeshes != null) return
+        worldMeshes?.release()
+        worldMeshes = when (mapId) {
+            GameMapId.TEST_TRACK -> TestRoadBuilder.build()
+            GameMapId.KOLKATA -> {
+                textures.ensureKolkataSignAtlas()
+                KolkataCityBuilder.build()
+            }
+        }.also { it.upload() }
+        loadedMapId = mapId
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -111,6 +125,10 @@ class CityDriveRenderer(
         if (quality != appliedQuality) {
             appliedQuality = quality
             textures.applyFilterQuality(quality.useAnisotropicFiltering)
+        }
+        val desiredMap = engine.activeMap
+        if (desiredMap != loadedMapId) {
+            loadMapMeshes(desiredMap)
         }
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
@@ -220,9 +238,30 @@ class CityDriveRenderer(
             meshToDraw.draw(litShader.aPosition, litShader.aNormal, litShader.aColor, litShader.aUv, litShader.aAo)
         }
 
-        // Distant Indian urban skyline & Aravalli hills (no specular needed)
+        // Distant Indian urban skyline, Aravalli hills, or Howrah Bridge
         setMaterial(specStrength = 0f, shininess = 8f, fresnel = 0f)
         world.skylineAndHills.draw(litShader.aPosition, litShader.aNormal, litShader.aColor, litShader.aUv, litShader.aAo)
+
+        // Optional reflective water (Hooghly River & Victoria Memorial reflecting pool)
+        world.waterMesh?.let { water ->
+            bindTexture(textures.whiteTexId)
+            setMaterial(
+                specStrength = if (quality.useSpecularAndFresnel) 0.55f else 0.12f,
+                shininess = 46f,
+                fresnel = if (quality.useSpecularAndFresnel) 0.45f else 0.08f
+            )
+            water.draw(litShader.aPosition, litShader.aNormal, litShader.aColor, litShader.aUv, litShader.aAo)
+        }
+
+        // Optional textured Bengali/English Kolkata street & shop signboards
+        world.signageMesh?.let { signs ->
+            val texId = textures.ensureKolkataSignAtlas()
+            bindTexture(texId)
+            setMaterial(specStrength = 0f, shininess = 8f, fresnel = 0f)
+            GLES20.glUniform1f(litShader.uEmissiveBoost, 0.16f)
+            signs.draw(litShader.aPosition, litShader.aNormal, litShader.aColor, litShader.aUv, litShader.aAo)
+            GLES20.glUniform1f(litShader.uEmissiveBoost, 0f)
+        }
 
         // ============================================================
         // 3. SOFT FEATHERED SHADOWS (World trees/arch/monument + Car contact + Sun shadow)
@@ -235,22 +274,22 @@ class CityDriveRenderer(
         bindTexture(textures.softShadowTexId)
         GLES20.glUniform1i(skyShadowShader.uTexture, 0)
 
-        // World ground contact shadows (trees, monument, arch, lamp bases)
+        // World ground contact shadows (trees, monument, arch, buildings)
         Matrix.setIdentityM(modelMatrix, 0)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES20.glUniformMatrix4fv(skyShadowShader.uMvpMatrix, 1, false, mvpMatrix, 0)
-        GLES20.glUniform1f(skyShadowShader.uAlpha, 0.34f)
+        GLES20.glUniform1f(skyShadowShader.uAlpha, 0.30f)
         world.groundShadows.draw(skyShadowShader.aPosition, skyShadowShader.aNormal, skyShadowShader.aColor, skyShadowShader.aUv)
 
-        // Sun-offset soft projected car shadow (subtle shift away from sun!)
+        // Sun-offset soft projected car shadow (gentle sunset elongation)
         if (quality.useProjectedSunShadow) {
             Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, v.position.x - sunDirX * 1.15f, v.position.y, v.position.z - sunDirZ * 1.15f)
+            Matrix.translateM(modelMatrix, 0, v.position.x - sunDirX * 1.35f, v.position.y, v.position.z - sunDirZ * 1.35f)
             Matrix.rotateM(modelMatrix, 0, Math.toDegrees(v.yaw.toDouble()).toFloat(), 0f, 1f, 0f)
-            Matrix.scaleM(modelMatrix, 0, 1.10f, 1f, 1.06f)
+            Matrix.scaleM(modelMatrix, 0, 1.14f, 1f, 1.08f)
             Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
             GLES20.glUniformMatrix4fv(skyShadowShader.uMvpMatrix, 1, false, mvpMatrix, 0)
-            GLES20.glUniform1f(skyShadowShader.uAlpha, 0.28f)
+            GLES20.glUniform1f(skyShadowShader.uAlpha, 0.25f)
             car.contactShadow.draw(skyShadowShader.aPosition, skyShadowShader.aNormal, skyShadowShader.aColor, skyShadowShader.aUv)
         }
 
@@ -260,7 +299,7 @@ class CityDriveRenderer(
         Matrix.rotateM(modelMatrix, 0, Math.toDegrees(v.yaw.toDouble()).toFloat(), 0f, 1f, 0f)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
         GLES20.glUniformMatrix4fv(skyShadowShader.uMvpMatrix, 1, false, mvpMatrix, 0)
-        GLES20.glUniform1f(skyShadowShader.uAlpha, 0.56f)
+        GLES20.glUniform1f(skyShadowShader.uAlpha, 0.50f)
         car.contactShadow.draw(skyShadowShader.aPosition, skyShadowShader.aNormal, skyShadowShader.aColor, skyShadowShader.aUv)
 
         // Subtle warm headlight ground projection cones (HIGH quality)
@@ -275,7 +314,7 @@ class CityDriveRenderer(
         GLES20.glDisable(GLES20.GL_BLEND)
 
         // ============================================================
-        // 4. BREEZE S4 VEHICLE (Clearcoat paint, trim, interior, LEDs, glass, wheels)
+        // 4. BREEZE S4 VEHICLE (Soft glossy clearcoat, trim, cabin, LEDs, glass, wheels)
         // ============================================================
         litShader.use()
         bindTexture(textures.whiteTexId)
@@ -292,13 +331,13 @@ class CityDriveRenderer(
         GLES20.glUniformMatrix4fv(litShader.uMvpMatrix, 1, false, mvpMatrix, 0)
 
         val flash = v.collisionFlash
-        GLES20.glUniform3f(litShader.uColorTint, 1f, 1f - flash * 0.25f, 1f - flash * 0.25f)
+        GLES20.glUniform3f(litShader.uColorTint, 1f, 1f - flash * 0.22f, 1f - flash * 0.22f)
 
-        // Glossy metallic clearcoat saffron & pearl white roof paint!
+        // Soft glossy cinematic clearcoat saffron & cream pearl paint
         setMaterial(
-            specStrength = if (quality.useSpecularAndFresnel) 0.72f else 0.15f,
-            shininess = 58f,
-            fresnel = if (quality.useSpecularAndFresnel) 0.36f else 0f
+            specStrength = if (quality.useSpecularAndFresnel) 0.68f else 0.16f,
+            shininess = 46f,
+            fresnel = if (quality.useSpecularAndFresnel) 0.42f else 0.08f
         )
         GLES20.glUniform1f(litShader.uEmissiveBoost, 0.03f)
         car.paintBody.draw(litShader.aPosition, litShader.aNormal, litShader.aColor, litShader.aUv, litShader.aAo)
@@ -405,6 +444,7 @@ class CityDriveRenderer(
     fun release() {
         worldMeshes?.release()
         worldMeshes = null
+        loadedMapId = null
         carMeshes?.release()
         carMeshes = null
         textures.release()

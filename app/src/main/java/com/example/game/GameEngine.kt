@@ -5,12 +5,15 @@ import com.example.camera.CameraMode
 import com.example.camera.ChaseDistance
 import com.example.controls.ControlsManager
 import com.example.physics.CollisionWorld
+import com.example.physics.KolkataMapLayout
+import com.example.physics.MapLayout
 import com.example.physics.TestTrackLayout
 import com.example.physics.VehiclePhysics
 import com.example.save.SaveStore
 import com.example.vehicle.VehicleCatalog
 import com.example.vehicle.VehicleSpec
 import com.example.vehicle.VehicleState
+import com.example.world.GameMapId
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -45,6 +48,14 @@ class GameEngine(
         private set
 
     @Volatile
+    var activeMap: GameMapId = saveStore.selectedMap
+        private set
+
+    @Volatile
+    var activeMapLayout: MapLayout = layoutFor(activeMap)
+        private set
+
+    @Volatile
     private var bestSpeedKmh: Int = saveStore.bestSpeedKmh
 
     @Volatile
@@ -62,12 +73,18 @@ class GameEngine(
     private var currentFps = 60
 
     init {
+        vehiclePhysics.activeMap = activeMapLayout
         vehicleState.reset(
-            x = TestTrackLayout.SPAWN_X,
-            z = TestTrackLayout.SPAWN_Z,
-            newYaw = TestTrackLayout.SPAWN_YAW
+            x = activeMapLayout.spawnX,
+            z = activeMapLayout.spawnZ,
+            newYaw = activeMapLayout.spawnYaw
         )
         cameraController.snapToVehicle(vehicleState, cameraMode, chaseDistance)
+    }
+
+    private fun layoutFor(mapId: GameMapId): MapLayout = when (mapId) {
+        GameMapId.TEST_TRACK -> TestTrackLayout
+        GameMapId.KOLKATA -> KolkataMapLayout
     }
 
     fun startDriving() {
@@ -116,6 +133,25 @@ class GameEngine(
         saveStore.graphicsQuality = quality
     }
 
+    fun selectMap(mapId: GameMapId) {
+        if (activeMap == mapId) return
+        activeMap = mapId
+        activeMapLayout = layoutFor(mapId)
+        vehiclePhysics.activeMap = activeMapLayout
+        saveStore.selectedMap = mapId
+        physicsAccumulator = 0f
+        controls.clearAll()
+        vehicleState.reset(
+            x = activeMapLayout.spawnX,
+            z = activeMapLayout.spawnZ,
+            newYaw = activeMapLayout.spawnYaw
+        )
+        pendingResetToStart = false
+        pendingResetNearest = false
+        pendingCameraSnap = true
+        cameraController.snapToVehicle(vehicleState, cameraMode, chaseDistance)
+    }
+
     fun requestResetNearest() {
         pendingResetNearest = true
     }
@@ -137,20 +173,27 @@ class GameEngine(
         }
 
         // Apply any queued reset commands safely on the simulation thread
+        var justReset = false
         if (pendingResetToStart) {
             pendingResetToStart = false
             pendingResetNearest = false
+            physicsAccumulator = 0f
+            controls.clearAll()
             vehicleState.reset(
-                x = TestTrackLayout.SPAWN_X,
-                z = TestTrackLayout.SPAWN_Z,
-                newYaw = TestTrackLayout.SPAWN_YAW
+                x = activeMapLayout.spawnX,
+                z = activeMapLayout.spawnZ,
+                newYaw = activeMapLayout.spawnYaw
             )
             cameraController.snapToVehicle(vehicleState, cameraMode, chaseDistance)
+            justReset = true
         } else if (pendingResetNearest) {
             pendingResetNearest = false
-            val pt = TestTrackLayout.nearestTrackPoint(vehicleState.position.x, vehicleState.position.z)
+            physicsAccumulator = 0f
+            controls.clearAll()
+            val pt = activeMapLayout.nearestTrackPoint(vehicleState.position.x, vehicleState.position.z)
             vehicleState.reset(x = pt[0], z = pt[1], newYaw = pt[2])
             cameraController.snapToVehicle(vehicleState, cameraMode, chaseDistance)
+            justReset = true
         }
 
         if (pendingCameraSnap) {
@@ -160,7 +203,7 @@ class GameEngine(
 
         val dt = min(rawDt, 0.05f).coerceAtLeast(0f)
 
-        if (gamePhase == GamePhase.PLAYING) {
+        if (gamePhase == GamePhase.PLAYING && !justReset) {
             val input = controls.currentInput()
             physicsAccumulator += dt
             val fixedDt = 1f / 60f
@@ -202,6 +245,7 @@ class GameEngine(
             cameraMode = cameraMode,
             chaseDistance = chaseDistance,
             graphicsQuality = graphicsQuality,
+            activeMap = activeMap,
             gamePhase = gamePhase,
             collisionFlash = vehicleState.collisionFlash,
             input = controls.currentInput()

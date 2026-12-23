@@ -170,33 +170,39 @@ class LitShaderProgram {
                 vec3 v = normalize(uCameraPos - vWorldPos);
 
                 float ndl = max(dot(n, l), 0.0);
-                // Smooth warm-golden sun wrap + soft cool azure sky hemisphere fill
+                // Soft Half-Lambert wrap diffuse gives rounded trees, buildings & fenders velvety film shading
+                float wrapDiff = dot(n, l) * 0.5 + 0.5;
+                float softSun = pow(clamp(wrapDiff, 0.0, 1.0), 1.35);
+                // Warm sunset-peach bounce from below + gentle pastel sky blue ambient from above
                 float hemi = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
-                vec3 ambient = mix(vec3(0.36, 0.31, 0.28), vec3(0.56, 0.67, 0.84), hemi) * vAo;
-                vec3 sun = vec3(1.0, 0.93, 0.78) * ndl * 0.76 * (0.45 + 0.55 * vAo);
+                vec3 ambient = mix(vec3(0.45, 0.39, 0.37), vec3(0.66, 0.77, 0.92), hemi) * vAo;
+                vec3 sun = vec3(1.0, 0.91, 0.76) * (0.48 * ndl + 0.36 * softSun) * (0.48 + 0.52 * vAo);
+                // Subtle warm golden-hour rim lift along silhouettes
+                float rim = pow(1.0 - max(dot(n, v), 0.0), 2.6) * clamp(dot(-l, v) * 0.5 + 0.5, 0.0, 1.0);
+                vec3 rimGlow = vec3(0.98, 0.80, 0.62) * rim * 0.14 * vAo;
 
-                // Textured albedo modulated by vertex tint
+                // Textured albedo modulated by pastel-balanced vertex color
                 vec3 texSample = texture2D(uTexture, vUv).rgb;
                 vec3 baseColor = vColor * texSample * uColorTint;
 
-                // Crisp Blinn-Phong specular highlight (for metallic paint, chrome, glass, satin asphalt)
+                // Smooth stylized specular highlight & soft clearcoat Fresnel sky/sunset reflection
                 float specTerm = 0.0;
                 vec3 fresnelColor = vec3(0.0);
                 if (uSpecStrength > 0.001) {
                     vec3 h = normalize(l + v);
                     float ndh = max(dot(n, h), 0.0);
-                    specTerm = pow(ndh, uShininess) * uSpecStrength * (0.25 + 0.75 * ndl);
+                    specTerm = pow(ndh, uShininess) * uSpecStrength * (0.30 + 0.70 * softSun);
                 }
                 if (uFresnelStrength > 0.001) {
-                    float f = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-                    vec3 skyRefl = mix(vec3(0.95, 0.82, 0.66), vec3(0.68, 0.86, 1.0), clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+                    float f = pow(1.0 - max(dot(n, v), 0.0), 2.8);
+                    vec3 skyRefl = mix(vec3(0.98, 0.82, 0.68), vec3(0.74, 0.89, 1.0), hemi);
                     fresnelColor = skyRefl * f * uFresnelStrength;
                 }
 
-                vec3 lit = baseColor * (ambient + sun + uEmissiveBoost) + vec3(1.0, 0.96, 0.88) * specTerm + fresnelColor;
+                vec3 lit = baseColor * (ambient + sun + uEmissiveBoost) + rimGlow + vec3(1.0, 0.95, 0.86) * specTerm + fresnelColor;
 
-                // Subtle directional warm sun scattering into atmospheric horizon fog
-                float sunScatter = pow(max(dot(-v, l), 0.0), 4.0) * 0.55;
+                // Warm sunset atmospheric horizon mist with forward sun glow
+                float sunScatter = pow(max(dot(-v, l), 0.0), 3.6) * 0.62;
                 vec3 fogMix = mix(uFogColor, uFogSunColor, sunScatter);
                 float fogFactor = clamp((vDist - uFogStart) / max(1.0, uFogEnd - uFogStart), 0.0, 1.0);
                 vec3 finalColor = mix(lit, fogMix, fogFactor);

@@ -26,7 +26,9 @@ object TestRoadBuilder {
         val nearChunks: List<WorldChunk>,
         val farLodChunks: List<WorldChunk>,
         val skylineAndHills: GlMesh,
-        val skyDome: GlMesh
+        val skyDome: GlMesh,
+        val waterMesh: GlMesh? = null,
+        val signageMesh: GlMesh? = null
     ) {
         fun upload() {
             grassMesh.uploadToGpu()
@@ -38,6 +40,8 @@ object TestRoadBuilder {
             farLodChunks.forEach { it.mesh.uploadToGpu() }
             skylineAndHills.uploadToGpu()
             skyDome.uploadToGpu()
+            waterMesh?.uploadToGpu()
+            signageMesh?.uploadToGpu()
         }
 
         fun release() {
@@ -50,6 +54,8 @@ object TestRoadBuilder {
             farLodChunks.forEach { it.mesh.release() }
             skylineAndHills.release()
             skyDome.release()
+            waterMesh?.release()
+            signageMesh?.release()
         }
     }
 
@@ -67,16 +73,16 @@ object TestRoadBuilder {
         val archBuilder = MeshBuilder(2048)
         val skyline = MeshBuilder(6144)
 
-        val asphaltTint = 0xFF343B46.toInt()
-        val asphaltWear = 0xFF282E38.toInt()
-        val laneWhite = 0xFFF4F6FA.toInt()
-        val shoulderYellow = 0xFFE9B62A.toInt()
-        val kerbRed = 0xFFD84136.toInt()
-        val kerbWhite = 0xFFF2EFE8.toInt()
-        val kerbSaffron = 0xFFFF7A1A.toInt()
-        val sidewalkTint = 0xFFD4C9BA.toInt()
-        val grassTint = 0xFF67A84E.toInt()
-        val grassInnerTint = 0xFF5A9A43.toInt()
+        val asphaltTint = CinematicArtPalette.ASPHALT_BASE
+        val asphaltWear = CinematicArtPalette.ASPHALT_TRACK
+        val laneWhite = CinematicArtPalette.LANE_CREAM_WHITE
+        val shoulderYellow = CinematicArtPalette.SHOULDER_PASTEL_GOLD
+        val kerbRed = CinematicArtPalette.CURB_TERRACOTTA
+        val kerbWhite = CinematicArtPalette.CURB_CREAM
+        val kerbSaffron = CinematicArtPalette.CURB_SAFFRON
+        val sidewalkTint = CinematicArtPalette.SIDEWALK_SANDSTONE
+        val grassTint = CinematicArtPalette.GRASS_MEADOW
+        val grassInnerTint = CinematicArtPalette.GRASS_INFIELD
 
         val r = TestTrackLayout.LOOP_RADIUS
         val hz = TestTrackLayout.STRAIGHT_HALF_Z
@@ -105,7 +111,7 @@ object TestRoadBuilder {
                 val z1 = z0 + segLen
                 val midZ = (z0 + z1) * 0.5f
 
-                // Main asphalt with AO darkening right along curb gutters
+                // Main asphalt with subtle sunlit center AO and darkened gutter edges
                 asphalt.addQuad(
                     cx - rw, 0f, z1, cx + rw, 0f, z1, cx + rw, 0f, z0, cx - rw, 0f, z0,
                     asphaltTint,
@@ -113,9 +119,9 @@ object TestRoadBuilder {
                     u2 = (cx + rw) * asphaltUv, v2 = z1 * asphaltUv,
                     u3 = (cx + rw) * asphaltUv, v3 = z0 * asphaltUv,
                     u4 = (cx - rw) * asphaltUv, v4 = z0 * asphaltUv,
-                    ao1 = 0.72f, ao2 = 0.72f, ao3 = 0.72f, ao4 = 0.72f
+                    ao1 = 0.90f, ao2 = 0.90f, ao3 = 0.90f, ao4 = 0.90f
                 )
-                // Bright sunlit center lane tire-path sheen
+                // Subtle worn tire-path tracks inside each lane
                 for (laneOff in floatArrayOf(-3.4f, 3.4f)) {
                     val lx = cx + laneOff
                     asphalt.addQuad(
@@ -124,7 +130,7 @@ object TestRoadBuilder {
                         asphaltWear,
                         u1 = 0f, v1 = z1 * asphaltUv, u2 = 0.4f, v2 = z1 * asphaltUv,
                         u3 = 0.4f, v3 = z0 * asphaltUv, u4 = 0f, v4 = z0 * asphaltUv,
-                        ao1 = 0.96f, ao2 = 0.96f, ao3 = 0.96f, ao4 = 0.96f
+                        ao1 = 0.92f, ao2 = 0.92f, ao3 = 0.92f, ao4 = 0.92f
                     )
                 }
 
@@ -208,7 +214,7 @@ object TestRoadBuilder {
                     asphaltTint,
                     u1 = 0f, v1 = u0, u2 = 0f, v2 = u1,
                     u3 = rw * 2f * asphaltUv, v3 = u1, u4 = rw * 2f * asphaltUv, v4 = u0,
-                    ao1 = 0.72f, ao2 = 0.72f, ao3 = 0.72f, ao4 = 0.72f
+                    ao1 = 0.88f, ao2 = 0.88f, ao3 = 0.88f, ao4 = 0.88f
                 )
 
                 // Paver-textured curved sidewalks
@@ -246,7 +252,7 @@ object TestRoadBuilder {
         // 3. CENTRAL CROSSROAD, ZEBRA CROSSINGS & ROUNDABOUT
         // ============================================================
         val cw = TestTrackLayout.CROSS_ROAD_HALF_WIDTH
-        asphalt.addHorizontalRect(0f, 0f, r - rw + 0.4f, cw, 0.005f, asphaltTint, uvScale = asphaltUv)
+        asphalt.addHorizontalRect(0f, 0f, r - rw + 0.4f, cw, 0.005f, asphaltTint, uvScale = asphaltUv, ao = 0.91f)
         // Crossroad curbs & shoulder yellow lines
         for (sz in floatArrayOf(-1f, 1f)) {
             curbs.addBox(-29f, 0.09f, sz * (cw + 0.2f), 26f, 0.18f, 0.4f, kerbWhite, bottomAo = 0.66f)
@@ -284,7 +290,7 @@ object TestRoadBuilder {
                 u1 = 0f, v1 = a0 * rOut * asphaltUv, u2 = 0f, v2 = a1 * rOut * asphaltUv,
                 u3 = (rOut - rIsl) * asphaltUv, v3 = a1 * rOut * asphaltUv,
                 u4 = (rOut - rIsl) * asphaltUv, v4 = a0 * rOut * asphaltUv,
-                ao1 = 0.72f, ao2 = 0.72f, ao3 = 0.88f, ao4 = 0.88f
+                ao1 = 0.86f, ao2 = 0.86f, ao3 = 0.92f, ao4 = 0.92f
             )
             addArcStrip(
                 curbs, 0f, rIsl - 0.55f, rIsl + 0.1f, a0, a1, 0.36f,
@@ -432,13 +438,13 @@ object TestRoadBuilder {
     }
 
     private fun buildRoundaboutMonument(b: MeshBuilder, shadows: MeshBuilder, rIsl: Float) {
-        val sandstone = 0xFFD98764.toInt()
-        val sandstoneDeep = 0xFFB86545.toInt()
-        val creamMarble = 0xFFF4ECDF.toInt()
-        val goldFinial = 0xFFF5C142.toInt()
-        val lawnGreen = 0xFF4F9C3C.toInt()
-        val marigold = 0xFFFF981A.toInt()
-        val magentaFlower = 0xFFD94A7A.toInt()
+        val sandstone = CinematicArtPalette.WARM_TERRACOTTA
+        val sandstoneDeep = 0xFFB05C48.toInt()
+        val creamMarble = CinematicArtPalette.CREAM_PLASTER
+        val goldFinial = CinematicArtPalette.PASTEL_YELLOW
+        val lawnGreen = CinematicArtPalette.GRASS_INFIELD
+        val marigold = CinematicArtPalette.FLOWER_MARIGOLD
+        val magentaFlower = CinematicArtPalette.FLOWER_BLOSSOM
 
         // Lush raised inner garden + marigold border ring
         b.addCylinderY(0f, 0f, 0f, rIsl - 0.50f, rIsl - 0.68f, 0.34f, 20, lawnGreen, bottomAo = 0.68f)
@@ -447,7 +453,7 @@ object TestRoadBuilder {
             val fx = cos(a) * (rIsl - 1.35f)
             val fz = sin(a) * (rIsl - 1.35f)
             val col = if (i % 2 == 0) marigold else magentaFlower
-            b.addLowPolyCanopy(fx, 0.62f, fz, 0.68f, 0.52f, col, 0xFF2D6622.toInt(), segments = 6)
+            b.addFluffyPuff(fx, 0.58f, fz, 0.68f, 0.44f, 0.68f, col, CinematicArtPalette.CANOPY_DEEP, slices = 6, stacks = 3)
         }
 
         // Stepped octagonal sandstone plinth
@@ -455,68 +461,62 @@ object TestRoadBuilder {
         b.addCylinderY(0f, 0.76f, 0f, 2.95f, 2.85f, 0.46f, 8, sandstone, bottomAo = 0.78f)
         b.addCylinderY(0f, 1.22f, 0f, 2.65f, 2.65f, 0.14f, 8, creamMarble)
 
-        // Four corner Jaipur pavilion columns supporting a chhatri dome
+        // Four corner Jaipur pavilion columns supporting a rounded chhatri dome
         val pOff = 1.48f
         for (sx in floatArrayOf(-1f, 1f)) {
             for (sz in floatArrayOf(-1f, 1f)) {
                 val px = sx * pOff
                 val pz = sz * pOff
                 b.addCylinderY(px, 1.36f, pz, 0.28f, 0.22f, 2.75f, 8, creamMarble, bottomAo = 0.74f)
-                b.addBox(px, 4.02f, pz, 0.62f, 0.22f, 0.62f, sandstone)
+                b.addSoftBox(px, 4.02f, pz, 0.62f, 0.22f, 0.62f, sandstone, bevel = 0.12f)
             }
         }
         // Central carved pedestal urn
         b.addCylinderY(0f, 1.36f, 0f, 0.72f, 0.48f, 1.35f, 8, sandstoneDeep)
-        b.addLowPolyCanopy(0f, 2.9f, 0f, 0.68f, 0.55f, goldFinial, sandstone)
+        b.addFluffyPuff(0f, 2.9f, 0f, 0.68f, 0.48f, 0.68f, goldFinial, sandstone, slices = 6, stacks = 3)
 
-        // Overhanging chhatri eaves (chhajja) + scalloped cream cornice
+        // Overhanging chhatri eaves + soft rounded lotus dome + gilded finial spire
         b.addCylinderY(0f, 4.10f, 0f, 3.05f, 2.45f, 0.34f, 8, sandstoneDeep, bottomAo = 0.66f)
         b.addCylinderY(0f, 4.44f, 0f, 2.48f, 2.40f, 0.28f, 8, creamMarble)
-        // Onion/lotus sandstone & cream dome + gilded finial spire
-        b.addLowPolyCanopy(0f, 5.6f, 0f, 2.15f, 2.05f, sandstone, creamMarble, segments = 10)
+        b.addFluffyPuff(0f, 5.55f, 0f, 2.15f, 1.35f, 2.15f, sandstone, creamMarble, slices = 10, stacks = 4)
         b.addCylinderY(0f, 6.7f, 0f, 0.36f, 0.14f, 0.65f, 8, goldFinial)
-        b.addLowPolyCanopy(0f, 7.65f, 0f, 0.24f, 0.62f, goldFinial, 0xFFD98F1E.toInt(), segments = 6)
+        b.addFluffyPuff(0f, 7.60f, 0f, 0.26f, 0.42f, 0.26f, goldFinial, 0xFFD99532.toInt(), slices = 6, stacks = 3)
 
-        // Soft feathered ground contact shadow radiating from monument base
-        shadows.addHorizontalDecal(0.8f, 0.5f, 6.2f, 6.2f, 0.04f, 0xFFFFFFFF.toInt())
+        // Soft feathered contact shadow sitting visibly ON the raised island lawn around the plinth
+        shadows.addHorizontalDecal(-0.6f, -0.4f, 4.9f, 4.9f, 0.355f, 0xFFFFFFFF.toInt())
     }
 
     private fun buildStartGantryArch(b: MeshBuilder, shadows: MeshBuilder, r: Float, rw: Float, z: Float) {
-        val steel = 0xFF28364E.toInt()
-        val steelLight = 0xFF425472.toInt()
-        val concrete = 0xFFB8B2A8.toInt()
+        val steel = 0xFF3A4B63.toInt()
+        val steelLight = 0xFF566B87.toInt()
+        val concrete = CinematicArtPalette.WARM_LIMESTONE
         val archX0 = r - rw - 2.4f
         val archX1 = r + rw + 2.4f
         val span = archX1 - archX0
 
         for (px in floatArrayOf(archX0, archX1)) {
-            // Concrete pedestal footing
-            b.addBox(px, 0.35f, z, 1.45f, 0.7f, 1.65f, concrete, bottomAo = 0.6f)
-            // Twin steel lattice tower columns
+            b.addSoftBox(px, 0.35f, z, 1.45f, 0.7f, 1.65f, concrete, bevel = 0.24f, bottomAo = 0.6f)
             b.addCylinderY(px, 0.7f, z - 0.36f, 0.24f, 0.20f, 6.5f, 8, steel, bottomAo = 0.72f)
             b.addCylinderY(px, 0.7f, z + 0.36f, 0.24f, 0.20f, 6.5f, 8, steel, bottomAo = 0.72f)
-            // Horizontal steel cross-bracing
             for (y in listOf(2.0f, 3.6f, 5.2f)) {
                 b.addBox(px, y, z, 0.16f, 0.16f, 0.85f, steelLight)
             }
             shadows.addHorizontalDecal(px + 0.6f, z + 0.4f, 2.2f, 2.2f, 0.04f, 0xFFFFFFFF.toInt())
         }
 
-        // Sleek chamfered overhead gantry fascia (Saffron + Pearl White + Navy)
-        b.addBox(r, 6.95f, z, span + 1.4f, 1.15f, 1.18f, 0xFFFF7A1A.toInt(), bottomAo = 0.74f)
-        b.addBox(r, 7.62f, z, span + 1.6f, 0.26f, 1.32f, 0xFFF5F7FC.toInt())
-        b.addBox(r, 6.26f, z, span + 1.2f, 0.24f, 1.26f, 0xFF1A2842.toInt())
-        // Checkered accent end-caps on banner face
+        // Sleek chamfered overhead gantry fascia (Warm Saffron + Cream + Soft Navy)
+        b.addSoftBox(r, 6.95f, z, span + 1.4f, 1.15f, 1.18f, CinematicArtPalette.CURB_SAFFRON, bevel = 0.32f, bottomAo = 0.74f)
+        b.addSoftBox(r, 7.62f, z, span + 1.6f, 0.26f, 1.32f, CinematicArtPalette.CREAM_PLASTER, bevel = 0.32f)
+        b.addSoftBox(r, 6.26f, z, span + 1.2f, 0.24f, 1.26f, 0xFF2B3B55.toInt(), bevel = 0.28f)
         for (sx in floatArrayOf(-1f, 1f)) {
             for (k in 0..2) {
-                val c = if (k % 2 == 0) 0xFFF5F7FC.toInt() else 0xFF1A2842.toInt()
+                val c = if (k % 2 == 0) CinematicArtPalette.CREAM_PLASTER else 0xFF2B3B55.toInt()
                 b.addBox(r + sx * (span * 0.40f), 6.58f + k * 0.36f, z + 0.62f, 1.4f, 0.36f, 0.05f, c)
                 b.addBox(r + sx * (span * 0.40f), 6.58f + k * 0.36f, z - 0.62f, 1.4f, 0.36f, 0.05f, c)
             }
         }
-        // Subtle recessed overhead LED light bars beneath the gantry
         for (lx in listOf(-4f, 0f, 4f)) {
-            b.addBox(r + lx, 6.13f, z, 1.6f, 0.06f, 0.42f, 0xFFFFF4C8.toInt())
+            b.addBox(r + lx, 6.13f, z, 1.6f, 0.06f, 0.42f, CinematicArtPalette.SUN_DISK_CREAM)
         }
     }
 
@@ -567,45 +567,43 @@ object TestRoadBuilder {
         b: MeshBuilder, shadows: MeshBuilder,
         x: Float, z: Float, scale: Float, seed: Int
     ) {
-        val trunkCol = 0xFF6B4A2F.toInt()
-        val paletteTop = if (seed % 3 == 0) 0xFF5FB043.toInt() else 0xFF4F9D3D.toInt()
-        val paletteMid = 0xFF408532.toInt()
-        val paletteBot = 0xFF316B26.toInt()
+        val trunkCol = CinematicArtPalette.TRUNK_WARM
+        val paletteTop = if (seed % 3 == 0) CinematicArtPalette.CANOPY_TOP else 0xFF78BA5E.toInt()
+        val paletteMid = CinematicArtPalette.CANOPY_MID
+        val paletteBot = CinematicArtPalette.CANOPY_DEEP
 
-        // Flared roots + tapered trunk + small concrete tree ring
-        b.addCylinderY(x, 0f, z, 0.48f * scale, 0.32f * scale, 0.55f * scale, 7, 0xFF593D27.toInt(), bottomAo = 0.55f)
+        b.addCylinderY(x, 0f, z, 0.48f * scale, 0.32f * scale, 0.55f * scale, 7, CinematicArtPalette.TRUNK_BASE, bottomAo = 0.55f)
         b.addCylinderY(x, 0.45f * scale, z, 0.32f * scale, 0.20f * scale, 2.35f * scale, 7, trunkCol, bottomAo = 0.68f)
 
-        // Multi-cluster organic canopy (3 offset lobes for rich lush silhouette!)
+        // Fluffy rounded triple-puff animated-film tree silhouette
         val ox = ((seed % 5) - 2) * 0.22f * scale
         val oz = (((seed * 7) % 5) - 2) * 0.20f * scale
-        b.addLowPolyCanopy(x, 3.65f * scale, z, 2.25f * scale, 2.35f * scale, paletteTop, paletteBot, segments = 8)
-        b.addLowPolyCanopy(x + 1.05f * scale + ox, 3.15f * scale, z + 0.55f * scale, 1.55f * scale, 1.65f * scale, paletteMid, paletteBot, segments = 7)
-        b.addLowPolyCanopy(x - 0.95f * scale, 3.25f * scale, z - 0.65f * scale + oz, 1.45f * scale, 1.55f * scale, paletteTop, paletteMid, segments = 7)
+        b.addFluffyPuff(x, 3.85f * scale, z, 2.35f * scale, 1.65f * scale, 2.35f * scale, paletteTop, paletteBot, slices = 7, stacks = 3)
+        b.addFluffyPuff(x + 1.08f * scale + ox, 3.25f * scale, z + 0.55f * scale, 1.62f * scale, 1.25f * scale, 1.62f * scale, paletteMid, paletteBot, slices = 6, stacks = 3)
+        b.addFluffyPuff(x - 0.96f * scale, 3.35f * scale, z - 0.65f * scale + oz, 1.50f * scale, 1.18f * scale, 1.50f * scale, paletteTop, paletteMid, slices = 6, stacks = 3)
 
-        // Soft feathered tree shade cast slightly away from sun direction
-        shadows.addHorizontalDecal(x + 1.1f * scale, z + 0.7f * scale, 3.2f * scale, 3.0f * scale, 0.03f, 0xFFFFFFFF.toInt())
+        shadows.addHorizontalDecal(x + 1.1f * scale, z + 0.7f * scale, 3.3f * scale, 3.1f * scale, 0.03f, 0xFFFFFFFF.toInt())
     }
 
     private fun addSimpleTreeLod(b: MeshBuilder, x: Float, z: Float, scale: Float) {
-        b.addCylinderY(x, 0f, z, 0.28f * scale, 0.20f * scale, 2.6f * scale, 4, 0xFF6B4A2F.toInt())
-        b.addLowPolyCanopy(x, 3.6f * scale, z, 2.4f * scale, 2.5f * scale, 0xFF4F9D3D.toInt(), 0xFF316B26.toInt(), segments = 5)
+        b.addCylinderY(x, 0f, z, 0.28f * scale, 0.20f * scale, 2.6f * scale, 4, CinematicArtPalette.TRUNK_WARM)
+        b.addFluffyPuff(x, 3.7f * scale, z, 2.35f * scale, 1.6f * scale, 2.35f * scale, CinematicArtPalette.CANOPY_TOP, CinematicArtPalette.CANOPY_DEEP, slices = 5, stacks = 2)
     }
 
     private fun addKilometerStone(b: MeshBuilder, shadows: MeshBuilder, x: Float, z: Float) {
-        b.addBox(x, 0.06f, z, 0.74f, 0.12f, 0.48f, 0xFF9E968A.toInt(), bottomAo = 0.62f)
-        b.addBox(x, 0.42f, z, 0.58f, 0.62f, 0.30f, 0xFFF4F1EB.toInt(), bottomAo = 0.76f)
+        b.addSoftBox(x, 0.06f, z, 0.74f, 0.12f, 0.48f, CinematicArtPalette.WARM_LIMESTONE, bevel = 0.08f, bottomAo = 0.62f)
+        b.addSoftBox(x, 0.42f, z, 0.58f, 0.62f, 0.30f, CinematicArtPalette.CREAM_PLASTER, bevel = 0.08f, bottomAo = 0.76f)
         b.addTaperedBox(
             cx = x, baseY = 0.73f, cz = z,
             bottomW = 0.58f, bottomL = 0.30f,
             topW = 0.40f, topL = 0.26f,
-            height = 0.32f, color = 0xFFFFC82E.toInt()
+            height = 0.32f, color = CinematicArtPalette.SHOULDER_PASTEL_GOLD
         )
         shadows.addHorizontalDecal(x + 0.2f, z + 0.15f, 0.68f, 0.58f, 0.03f, 0xFFFFFFFF.toInt())
     }
 
     private fun buildSkylineAndHills(b: MeshBuilder) {
-        // Gentle rolling Aravalli-style distant hills ringing the horizon
+        // Gentle rolling sage-green distant hills ringing the sunset horizon
         val hillSegs = 28
         val hillR = 232f
         val dA = (PI * 2.0 / hillSegs).toFloat()
@@ -616,7 +614,7 @@ object TestRoadBuilder {
             val h0 = 10f + sin(a0 * 3f + 0.4f) * 8f + cos(a0 * 5f) * 5f
             val hMid = 20f + sin(aMid * 4f) * 11f + cos(aMid * 7f) * 6f
             val h1 = 10f + sin(a1 * 3f + 0.4f) * 8f + cos(a1 * 5f) * 5f
-            val cHill = if (i % 2 == 0) 0xFF8AA89C.toInt() else 0xFF7B9990.toInt()
+            val cHill = if (i % 2 == 0) 0xFF91B29F.toInt() else 0xFF81A496.toInt()
             b.addTriangle(
                 cos(a0) * hillR, -2f, sin(a0) * hillR,
                 cos(a1) * hillR, -2f, sin(a1) * hillR,
@@ -627,48 +625,45 @@ object TestRoadBuilder {
                 cos(a0) * hillR, h0, sin(a0) * hillR,
                 cos(aMid) * (hillR + 14f), hMid, sin(aMid) * (hillR + 14f),
                 cos(a1) * hillR, h1, sin(a1) * hillR,
-                0xFF9AB4A8.toInt(), ao1 = 0.9f, ao2 = 1f, ao3 = 0.9f
+                0xFFA4BFAD.toInt(), ao1 = 0.9f, ao2 = 1f, ao3 = 0.9f
             )
         }
 
-        // Layered Indian urban towers with recessed window bands, parapet trims & rooftop water tanks
+        // Soft chamfered pastel Indian urban towers with recessed windows & rooftop tanks
         val facades = intArrayOf(
-            0xFFE9A57C.toInt(), // Terracotta Jaipur
-            0xFFF0CB8A.toInt(), // Sandstone yellow
-            0xFFC4D6E8.toInt(), // Modern sky glass
-            0xFFDB806D.toInt(), // Warm coral
-            0xFFECE3D6.toInt(), // Cream plaster
-            0xFF8EBAB4.toInt()  // Mint heritage
+            CinematicArtPalette.SOFT_CORAL,
+            CinematicArtPalette.PASTEL_YELLOW,
+            0xFFC6D9EB.toInt(),
+            CinematicArtPalette.WARM_TERRACOTTA,
+            CinematicArtPalette.CREAM_PLASTER,
+            CinematicArtPalette.MINT_HERITAGE
         )
-        val windowDark = 0xFF3E526A.toInt()
-        val tankBlue = 0xFF2D6FA8.toInt()
+        val windowDark = 0xFF47607A.toInt()
+        val tankBlue = CinematicArtPalette.KOLKATA_BLUE
 
-        val count = 30
+        val count = 28
         for (i in 0 until count) {
             val ang = (i.toFloat() / count) * (PI * 2.0).toFloat()
-            val dist = 146f + (i % 3) * 20f
+            val dist = 148f + (i % 3) * 20f
             val bx = cos(ang) * dist
             val bz = sin(ang) * dist
             val bw = 11f + (i % 4) * 3.8f
             val bd = 10f + ((i * 3) % 4) * 2.8f
-            val bh = 18f + ((i * 7) % 5) * 8.0f
+            val bh = 18f + ((i * 7) % 5) * 7.5f
             val col = facades[i % facades.size]
 
-            b.addBox(bx, bh * 0.5f, bz, bw, bh, bd, col, bottomAo = 0.62f, topAo = 1f)
-            // Rooftop parapet trim + stepped penthouse / water tank
-            b.addBox(bx, bh + 0.7f, bz, bw + 0.8f, 1.4f, bd + 0.8f, 0xFFF4EFE6.toInt())
+            b.addSoftBox(bx, bh * 0.5f, bz, bw, bh, bd, col, bevel = 1.4f, bottomAo = 0.68f, topAo = 1f)
+            b.addSoftBox(bx, bh + 0.7f, bz, bw + 0.8f, 1.4f, bd + 0.8f, CinematicArtPalette.CREAM_PLASTER, bevel = 1.4f)
             if (i % 2 == 0) {
-                b.addBox(bx, bh + 2.8f, bz, bw * 0.48f, 2.8f, bd * 0.48f, col)
+                b.addSoftBox(bx, bh + 2.8f, bz, bw * 0.48f, 2.8f, bd * 0.48f, col, bevel = 0.9f)
             } else {
-                // Iconic rooftop Indian blue water tank silhouette
                 b.addCylinderY(bx + 1.8f, bh + 1.4f, bz, 1.35f, 1.35f, 2.3f, 8, tankBlue)
             }
 
-            // Crisp horizontal recessed window bands
-            val floors = (bh / 6.5f).toInt().coerceIn(2, 6)
+            val floors = (bh / 7.5f).toInt().coerceIn(2, 4)
             for (f in 1 until floors) {
                 val fy = f * (bh / floors)
-                b.addBox(bx, fy, bz, bw + 0.25f, 1.35f, bd + 0.25f, windowDark, bottomAo = 0.82f, topAo = 0.82f)
+                b.addBox(bx, fy, bz, bw + 0.25f, 1.35f, bd + 0.25f, windowDark, bottomAo = 0.84f, topAo = 0.84f)
             }
         }
     }
@@ -738,22 +733,22 @@ object TestRoadBuilder {
         )
     }
 
-    private fun buildSkyDome(): GlMesh {
-        val sb = MeshBuilder(2048)
+    internal fun buildSkyDome(): GlMesh {
+        val sb = MeshBuilder(4096)
         val radius = 300f
         val slices = 24
-        val horizonColor = 0xFFFFDFB0.toInt() // Warm golden Indian afternoon haze
-        val lowerSkyColor = 0xFF9ED1F5.toInt()
-        val midSkyColor = 0xFF5CA6E6.toInt()
-        val zenithColor = 0xFF286EBA.toInt()
+        val horizonColor = CinematicArtPalette.SKY_HORIZON_PEACH
+        val lowerSkyColor = CinematicArtPalette.SKY_LOWER
+        val midSkyColor = CinematicArtPalette.SKY_MID
+        val zenithColor = CinematicArtPalette.SKY_ZENITH
         val dA = (PI * 2.0 / slices).toFloat()
 
         for (i in 0 until slices) {
             val a0 = i * dA
             val a1 = a0 + dA
-            addSkyBandQuad(sb, radius, a0, a1, -16f, 34f, horizonColor, lowerSkyColor)
-            addSkyBandQuad(sb, radius, a0, a1, 34f, 92f, lowerSkyColor, midSkyColor)
-            addSkyBandQuad(sb, radius, a0, a1, 92f, 195f, midSkyColor, zenithColor)
+            addSkyBandQuad(sb, radius, a0, a1, -16f, 36f, horizonColor, lowerSkyColor)
+            addSkyBandQuad(sb, radius, a0, a1, 36f, 96f, lowerSkyColor, midSkyColor)
+            addSkyBandQuad(sb, radius, a0, a1, 96f, 195f, midSkyColor, zenithColor)
             val rTop = radius * 0.44f
             sb.addTriangle(
                 0f, 195f, 0f,
@@ -763,22 +758,40 @@ object TestRoadBuilder {
             )
         }
 
-        // Radiant sun disk aligned with directional sun light vector (0.52, 0.72, 0.34)
-        val sunDirX = 0.52f; val sunDirY = 0.72f; val sunDirZ = 0.34f
+        // Radiant sunset sun disk + soft warm outer halo aligned with (0.56, 0.58, 0.42)
+        val sunDirX = 0.56f; val sunDirY = 0.58f; val sunDirZ = 0.42f
         val sLen = kotlin.math.sqrt(sunDirX * sunDirX + sunDirY * sunDirY + sunDirZ * sunDirZ)
         val sx = (sunDirX / sLen) * 265f
         val sy = (sunDirY / sLen) * 265f
         val sz = (sunDirZ / sLen) * 265f
-        val sunSize = 18f
-        // Billboard tangent vectors around sun
         val ux = -sunDirZ; val uz = sunDirX
         val uLen = kotlin.math.sqrt(ux * ux + uz * uz)
         val rx = ux / uLen; val rz = uz / uLen
-        val vx = -sunDirY * rz; val vy = (rx * sunDirZ - rz * sunDirX); val vz = sunDirY * rx
+        val vx = -sunDirY * rz; val vy = (rz * sunDirX - rx * sunDirZ); val vz = sunDirY * rx
         val vLen = kotlin.math.sqrt(vx * vx + vy * vy + vz * vz)
         val tx = vx / vLen; val ty = vy / vLen; val tz = vz / vLen
         val segs = 12
         val step = (PI * 2.0 / segs).toFloat()
+        // Outer warm sunset halo ring
+        for (i in 0 until segs) {
+            val a0 = i * step; val a1 = (i + 1) * step
+            val innerR = 17f; val outerR = 32f
+            val i0x = sx + (cos(a0) * rx + sin(a0) * tx) * innerR
+            val i0y = sy + (sin(a0) * ty) * innerR
+            val i0z = sz + (cos(a0) * rz + sin(a0) * tz) * innerR
+            val i1x = sx + (cos(a1) * rx + sin(a1) * tx) * innerR
+            val i1y = sy + (sin(a1) * ty) * innerR
+            val i1z = sz + (cos(a1) * rz + sin(a1) * tz) * innerR
+            val o0x = sx + (cos(a0) * rx + sin(a0) * tx) * outerR
+            val o0y = sy + (sin(a0) * ty) * outerR
+            val o0z = sz + (cos(a0) * rz + sin(a0) * tz) * outerR
+            val o1x = sx + (cos(a1) * rx + sin(a1) * tx) * outerR
+            val o1y = sy + (sin(a1) * ty) * outerR
+            val o1z = sz + (cos(a1) * rz + sin(a1) * tz) * outerR
+            sb.addQuad(i0x, i0y, i0z, i1x, i1y, i1z, o1x, o1y, o1z, o0x, o0y, o0z, CinematicArtPalette.SUN_HALO_GOLD)
+        }
+        // Core bright cream sun disk
+        val sunSize = 17f
         for (i in 0 until segs) {
             val a0 = i * step; val a1 = (i + 1) * step
             val p0x = sx + (cos(a0) * rx + sin(a0) * tx) * sunSize
@@ -787,8 +800,42 @@ object TestRoadBuilder {
             val p1x = sx + (cos(a1) * rx + sin(a1) * tx) * sunSize
             val p1y = sy + (sin(a1) * ty) * sunSize
             val p1z = sz + (cos(a1) * rz + sin(a1) * tz) * sunSize
-            sb.addTriangle(sx, sy, sz, p0x, p0y, p0z, p1x, p1y, p1z, 0xFFFFF8DC.toInt())
+            sb.addTriangle(sx, sy, sz, p0x, p0y, p0z, p1x, p1y, p1z, CinematicArtPalette.SUN_DISK_CREAM)
         }
+
+        // Stylized animated-film fluffy cloud clusters ring (cream tops + soft pastel lilac-peach undersides)
+        val cloudCount = 8
+        for (i in 0 until cloudCount) {
+            val a = i * (PI * 2.0 / cloudCount).toFloat() + 0.25f
+            val dist = 215f + (i % 2) * 18f
+            val cy = 54f + (i % 3) * 12f
+            val cx = cos(a) * dist
+            val cz = sin(a) * dist
+            val tanX = -sin(a)
+            val tanZ = cos(a)
+            sb.addFluffyPuff(
+                cx, cy, cz,
+                rx = 16f, ry = 8.5f, rz = 16f,
+                colorTop = CinematicArtPalette.CLOUD_TOP_CREAM,
+                colorBottom = CinematicArtPalette.CLOUD_BOTTOM_LILAC,
+                slices = 6, stacks = 3
+            )
+            sb.addFluffyPuff(
+                cx + tanX * 15f, cy - 2.0f, cz + tanZ * 15f,
+                rx = 11.5f, ry = 6.2f, rz = 11.5f,
+                colorTop = CinematicArtPalette.CLOUD_TOP_CREAM,
+                colorBottom = CinematicArtPalette.CLOUD_BOTTOM_LILAC,
+                slices = 6, stacks = 2
+            )
+            sb.addFluffyPuff(
+                cx - tanX * 14f, cy - 1.5f, cz - tanZ * 14f,
+                rx = 12f, ry = 6.6f, rz = 12f,
+                colorTop = CinematicArtPalette.CLOUD_TOP_CREAM,
+                colorBottom = CinematicArtPalette.CLOUD_BOTTOM_LILAC,
+                slices = 6, stacks = 2
+            )
+        }
+
         return sb.build()
     }
 

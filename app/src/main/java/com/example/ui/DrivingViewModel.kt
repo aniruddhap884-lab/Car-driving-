@@ -65,6 +65,11 @@ class DrivingViewModel(application: Application) : AndroidViewModel(application)
         _telemetry.value = engine.snapshotTelemetry()
     }
 
+    fun selectMap(mapId: com.example.world.GameMapId) {
+        engine.selectMap(mapId)
+        _telemetry.value = engine.snapshotTelemetry()
+    }
+
     fun resetNearest() {
         engine.requestResetNearest()
         if (engine.gamePhase == GamePhase.PAUSED) {

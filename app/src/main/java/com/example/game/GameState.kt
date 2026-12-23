@@ -29,6 +29,7 @@ data class HudTelemetry(
     val cameraMode: CameraMode = CameraMode.THIRD_PERSON,
     val chaseDistance: ChaseDistance = ChaseDistance.MID,
     val graphicsQuality: com.example.world.GraphicsQuality = com.example.world.GraphicsQuality.HIGH,
+    val activeMap: com.example.world.GameMapId = com.example.world.GameMapId.TEST_TRACK,
     val gamePhase: GamePhase = GamePhase.TITLE,
     val collisionFlash: Float = 0f,
     val input: InputState = InputState()

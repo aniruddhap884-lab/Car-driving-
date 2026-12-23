@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,14 +43,17 @@ import com.example.ui.theme.HudWhite
 import com.example.ui.theme.SaffronBright
 import com.example.ui.theme.SaffronPrimary
 import com.example.ui.theme.SignalCyan
+import com.example.world.GameMapId
 
 /**
- * Clean landscape title overlay floating over the live orbiting 3D Indian SUV
- * on the sunlit test road so players immediately see the game world.
+ * Clean landscape title overlay floating over the live orbiting 3D Breeze S4
+ * on the active map (Test Track or Kolkata City) so players immediately see the world.
  */
 @Composable
 fun TitleOverlay(
     bestSpeedKmh: Int,
+    activeMap: GameMapId,
+    onSelectMap: (GameMapId) -> Unit,
     onDriveClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -118,7 +122,44 @@ fun TitleOverlay(
                 }
             }
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Map selection row: TEST TRACK | KOLKATA
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GameMapId.entries.forEach { map ->
+                    val selected = map == activeMap
+                    val label = if (map == GameMapId.TEST_TRACK) {
+                        stringResource(R.string.map_test_track)
+                    } else {
+                        stringResource(R.string.map_kolkata)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .testTag("title_map_${map.name.lowercase()}")
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (selected) SignalCyan.copy(alpha = 0.24f) else AsphaltNight.copy(alpha = 0.56f)
+                            )
+                            .border(
+                                width = if (selected) 1.6.dp else 1.dp,
+                                color = if (selected) SignalCyan else HudMuted.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { onSelectMap(map) }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
+                            color = if (selected) HudWhite else HudMuted
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Primary DRIVE CTA
             Button(
